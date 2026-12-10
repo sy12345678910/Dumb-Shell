@@ -1,0 +1,76 @@
+import QtQuick
+import "."
+import "../themes"
+
+Row {
+    id: root
+    spacing: 6
+
+    property string lastResponse: ""
+
+    TopBarButton {
+        iconPath: "../icons/terminal.svg"
+        // onClicked: backend.openTerminal()
+    }
+    TopBarButton {
+        iconPath: Theme.isDark ? "../icons/dark_mode.svg" : "../icons/light_mode.svg"
+        iconRotation: Theme.isDark ? 0 : 180
+        onClicked: Theme.isDark = !Theme.isDark
+    }
+
+    TopBarButton {
+        iconPath: "../icons/settings.svg"
+        // onClicked: settingsPopup.open()
+    }
+
+    TopBarButton {
+        id: brightnessBtn
+        iconPath: "../icons/brightness.svg"
+        labelText: sysFacade.brightness + "%"
+        onClicked: brightnessPopup.open()
+
+        SystemSlider {
+            id: brightnessPopup
+            y: brightnessBtn.height + 6
+            x: brightnessBtn.width - width
+            title: "Яскравість"
+            iconPath: "../icons/brightness.svg"
+            from: 5
+            to: 100
+            value: sysFacade.brightness
+            onValueEdited: function(newValue) {
+                sysFacade.setBrightness(Math.round(newValue))
+            }
+        }
+    }
+
+    TopBarButton {
+        id: volumeBtn
+        iconPath: (sysFacade.muted || sysFacade.volume === 0)
+            ? "../icons/volume_off.svg"
+            : (sysFacade.volume < 50 ? "../icons/volume_low.svg" : "../icons/volume_hight.svg")
+        labelText: sysFacade.volume + "%"
+        onClicked: volumePopup.open()
+
+        VolumeSlider {
+            id: volumePopup
+            y: volumeBtn.height + 6
+            x: volumeBtn.width - width
+        }
+    }
+
+    TopBarButton {
+        id: wifiBtn
+        iconPath: "../icons/wifi.svg"
+        labelText: sysFacade.wifiEnabled ? "Wi-Fi" : "Wi-Fi вимк."
+        onClicked: wifiPopup.open()
+
+        WifiPopup {
+            id: wifiPopup
+            y: wifiBtn.height + 6
+            x: wifiBtn.width - width
+        }
+    }
+
+
+}
