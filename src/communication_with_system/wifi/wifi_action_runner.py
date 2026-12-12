@@ -1,7 +1,7 @@
 from PySide6.QtCore import Signal
 from PySide6.QtCore import QObject, QProcess
 from communication_with_system.base_wifi import BaseWifiProcess
-from communication_with_system.wifi_methods import get_saved_ssids
+from communication_with_system.wifi.wifi_methods import get_saved_ssids
 
 class WifiActionRunner(BaseWifiProcess):
     """Executes Wi-Fi connect, disconnect, and radio toggle commands via `nmcli`."""

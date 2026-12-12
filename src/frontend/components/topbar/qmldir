@@ -7,3 +7,4 @@ ShellPopup 1.0 ShellPopup.qml
 WifiNetworkItem 1.0 WifiNetworkItem.qml
 DateTimeWidget 1.0 DateTimeWidget.qml
 calendar 1.0 calendar/
+PowerPopup 1.0 PowerPopup.qml

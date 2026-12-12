@@ -87,5 +87,17 @@ Row {
         }
     }
 
+    TopBarButton {
+        id: powerBtn
+        iconPath: "../../icons/power.svg"
+        onClicked: powerPopup.open()
+
+        PowerPopup {
+            id: powerPopup
+            y: powerBtn.height + 6
+            x: powerBtn.width - width
+        }
+    }
+
 
 }

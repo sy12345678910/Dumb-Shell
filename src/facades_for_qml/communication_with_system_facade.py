@@ -1,7 +1,8 @@
 from PySide6.QtCore import QObject, Property, Signal, Slot
 from communication_with_system.audio import GetAudio
 from communication_with_system.brightness import GetBrightness
-from communication_with_system.wifi import GetWifi
+from communication_with_system.wifi.wifi import GetWifi
+from communication_with_system.power_controller import PowerController
 
 class CommunicationWithSystemFacade(QObject):
     volumeChanged = Signal()
@@ -9,18 +10,21 @@ class CommunicationWithSystemFacade(QObject):
     brightnessChanged = Signal()
     wifiChanged = Signal()
     networksChanged = Signal()
+    powerChanged = Signal()
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._audio = GetAudio(self)
         self._brightness = GetBrightness(self)
         self._wifi = GetWifi(self)
+        self.power_controller = PowerController(self)
 
         self._audio.valueChanged.connect(self._on_audio_changed)
         self._brightness.valueChanged.connect(lambda _: self.brightnessChanged.emit())
         self._wifi.valueChanged.connect(lambda _: self.wifiChanged.emit())
         self._wifi.radioChanged.connect(self.wifiChanged.emit)
         self._wifi.networksUpdated.connect(self.networksChanged.emit)
+        # self._power_controller.connect(self.powerChanged.emit)
 
 
     def _on_audio_changed(self, _: int) -> None:
@@ -50,6 +54,7 @@ class CommunicationWithSystemFacade(QObject):
     @Property(list, notify=networksChanged)
     def networks(self) -> list:
         return self._wifi.get_networks()
+
     @Slot(int)
     def setVolume(self, value: int) -> None:
         self._audio.set_data(value)
@@ -84,3 +89,34 @@ class CommunicationWithSystemFacade(QObject):
     @Property(bool, notify=wifiChanged)
     def wifiEnabled(self) -> bool:
         return self._wifi.isWifiEnabled()
+
+    @Slot()
+    def shutdown(self) -> None:
+        self.power_controller.execute("shutdown")
+        self.powerChanged.emit()
+
+    @Slot()
+    def reboot(self) -> None:
+        self.power_controller.execute("reboot")
+        self.powerChanged.emit()
+
+    @Slot()
+    def suspend(self) -> None:
+        self.power_controller.execute("suspend")
+        self.powerChanged.emit()
+
+    @Slot()
+    def hibernate(self) -> None:
+        self.power_controller.execute("hibernate")
+        self.powerChanged.emit()
+
+    @Slot()
+    def logout(self) -> None:
+        self.power_controller.execute("logout")
+        self.powerChanged.emit()
+
+    @Slot(str)
+    def powerAction(self, action_name: str) -> None:
+        if action_name in {"shutdown", "reboot", "suspend", "hibernate", "logout"}:
+            self.power_controller.execute(action_name)
+            self.powerChanged.emit()

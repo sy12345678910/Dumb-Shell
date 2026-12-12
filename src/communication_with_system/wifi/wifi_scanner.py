@@ -1,5 +1,5 @@
 from PySide6.QtCore import QObject, Signal, QProcess
-from communication_with_system.wifi_methods import (
+from communication_with_system.wifi.wifi_methods import (
     split_nmcli_line,
     get_saved_ssids,
 )
