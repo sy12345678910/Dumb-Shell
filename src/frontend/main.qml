@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "themes"
 import "components"
+import "components/topbar"
 
 Window {
     id: mainWindow
@@ -12,6 +13,10 @@ Window {
     visible: true
     color: Theme.bg
     title: "Dumb Shell"
+
+    Component.onCompleted: {
+        Theme.isDark = snapshotFacade.loadTheme()
+    }
 
     property string outputText: ""
 
@@ -28,12 +33,6 @@ Window {
         TopBar {
             id: topBar
             Layout.alignment: Qt.AlignRight
-        // }
-
-        // VolumeSlider {
-        //     visible: topBar.volumeSlider
-        //     anchors.top: topBar.bottom
-        //     anchors.right: topBar.right
         }
 
         ScrollView {

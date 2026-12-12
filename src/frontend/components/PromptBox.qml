@@ -40,7 +40,7 @@ Rectangle {
         indicator: IconImage {
             x: combo.width - width - 8
             y: (combo.height - height) / 2
-            source: Qt.resolvedUrl("../icons/arrow_drop_down.svg")
+            source: Qt.resolvedUrl(Theme.icon("arrow_drop_down"))
             sourceSize.width: 24
             sourceSize.height: 24
             width: 16

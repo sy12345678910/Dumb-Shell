@@ -1,0 +1,83 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../../../themes"
+
+RowLayout {
+    id: header
+    spacing: 2
+
+    property string titleText: ""
+    property bool showTodayBtn: false
+
+    signal prevClicked()
+    signal nextClicked()
+    signal todayClicked()
+
+    Text {
+        text: header.titleText
+        color: Theme.textPrimary
+        font.pixelSize: 13
+        font.bold: true
+        Layout.fillWidth: true 
+    }
+
+    ToolButton {
+        visible: header.showTodayBtn
+        implicitWidth: 22
+        implicitHeight: 22
+        padding: 0
+        onClicked: header.todayClicked()
+
+        contentItem: Text {
+            text: "•"
+            color: Theme.accent !== undefined ? Theme.accent : "#3b82f6"
+            font.pixelSize: 14
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: 6
+            color: parent.hovered ? Theme.surfaceHover : "transparent"
+        }
+    }
+
+    ToolButton {
+        implicitWidth: 22
+        implicitHeight: 22
+        padding: 0
+        onClicked: header.prevClicked()
+
+        contentItem: Text {
+            text: "‹"
+            color: Theme.textPrimary
+            font.pixelSize: 15
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: 6
+            color: parent.hovered ? Theme.surfaceHover : "transparent"
+        }
+    }
+
+    ToolButton {
+        implicitWidth: 22
+        implicitHeight: 22
+        padding: 0
+        onClicked: header.nextClicked()
+
+        contentItem: Text {
+            text: "›"
+            color: Theme.textPrimary
+            font.pixelSize: 15
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        background: Rectangle {
+            radius: 6
+            color: parent.hovered ? Theme.surfaceHover : "transparent"
+        }
+    }
+}

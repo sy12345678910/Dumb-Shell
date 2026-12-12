@@ -1,11 +1,11 @@
 import QtQuick
-import "../themes"
+import "../../themes"
 
 SystemSlider {
     title: sysFacade.muted ? "Гучність (вимк.)" : "Гучність"
     iconPath: (sysFacade.muted || sysFacade.volume === 0)
-        ? "../icons/volume_off.svg"
-        : (sysFacade.volume < 50 ? "../icons/volume_low.svg" : "../icons/volume_hight.svg")
+        ? "../../icons/volume_off.svg"
+        : (sysFacade.volume < 50 ? "../../icons/volume_low.svg" : "../../icons/volume_hight.svg")
     from: 0
     to: 100
     value: sysFacade.volume

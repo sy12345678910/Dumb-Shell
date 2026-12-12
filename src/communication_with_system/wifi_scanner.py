@@ -1,9 +1,9 @@
 from PySide6.QtCore import QObject, Signal, QProcess
-from backend.communication_with_system.wifi_methods import (
+from communication_with_system.wifi_methods import (
     split_nmcli_line,
     get_saved_ssids,
 )
-from backend.communication_with_system.base_wifi import BaseWifiProcess
+from communication_with_system.base_wifi import BaseWifiProcess
 
 class WifiScanner(BaseWifiProcess):
     """Asynchronously scans and parses available Wi-Fi networks via `nmcli`."""

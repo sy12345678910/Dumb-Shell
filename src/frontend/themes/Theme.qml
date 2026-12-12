@@ -21,4 +21,8 @@ QtObject {
     Behavior on textSecondary { ColorAnimation { duration: 250 } }
     Behavior on accent { ColorAnimation { duration: 250 } }
     Behavior on accentHover { ColorAnimation { duration: 250 } }
+    
+    function icon(name) {
+        return Qt.resolvedUrl("../icons/" + name + ".svg")
+    }
 }

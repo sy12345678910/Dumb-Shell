@@ -1,7 +1,7 @@
 import re
 import subprocess
-from PySide6.QtCore import QCoreApplication, QObject, QProcess, QProcessEnvironment
-from backend.communication_with_system.data_from_system import GetDataFromSystem
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment
+from communication_with_system.data_from_system import GetDataFromSystem
 
 
 class GetAudio(GetDataFromSystem):

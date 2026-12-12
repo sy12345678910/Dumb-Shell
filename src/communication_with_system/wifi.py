@@ -1,10 +1,9 @@
-import subprocess
-from PySide6.QtCore import QCoreApplication, QObject, QProcess, QTimer, Signal
-from backend.communication_with_system.data_from_system import GetDataFromSystem
-from backend.communication_with_system.wifi_scanner import WifiScanner
-from backend.communication_with_system.wifi_action_runner import WifiActionRunner
-from backend.communication_with_system.wifi_monitor import WifiMonitor
-from backend.communication_with_system.wifi_methods import query_radio_enabled
+from PySide6.QtCore import QObject, QTimer, Signal
+from communication_with_system.data_from_system import GetDataFromSystem
+from communication_with_system.wifi_scanner import WifiScanner
+from communication_with_system.wifi_action_runner import WifiActionRunner
+from communication_with_system.wifi_monitor import WifiMonitor
+from communication_with_system.wifi_methods import query_radio_enabled
 
 class GetWifi(GetDataFromSystem):
     """Coordinates Wi-Fi monitoring, scanning, and actions for the QML facade."""

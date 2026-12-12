@@ -1,5 +1,5 @@
 from PySide6.QtCore import Signal, QTimer, QObject
-from backend.communication_with_system.base_wifi import BaseWifiProcess
+from communication_with_system.base_wifi import BaseWifiProcess
 
 class WifiMonitor(BaseWifiProcess):
     """Watches `nmcli monitor` and emits a debounced event signal."""

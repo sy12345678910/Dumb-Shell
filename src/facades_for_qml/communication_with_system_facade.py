@@ -1,7 +1,7 @@
 from PySide6.QtCore import QObject, Property, Signal, Slot
-from backend.communication_with_system.audio import GetAudio
-from backend.communication_with_system.brightness import GetBrightness
-from backend.communication_with_system.wifi import GetWifi
+from communication_with_system.audio import GetAudio
+from communication_with_system.brightness import GetBrightness
+from communication_with_system.wifi import GetWifi
 
 class CommunicationWithSystemFacade(QObject):
     volumeChanged = Signal()

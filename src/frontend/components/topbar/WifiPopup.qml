@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
-import "../themes"
-import "../components"
+import "../../themes"
+import "."
 
 ShellPopup {
     id: root
@@ -21,7 +21,7 @@ ShellPopup {
         RowLayout {
             Layout.fillWidth: true
             IconImage {
-                source: Qt.resolvedUrl("../icons/wifi.svg")
+                source: Qt.resolvedUrl("../../icons/wifi.svg")
                 width: 16; height: 16
                 color: sysFacade.wifiEnabled ? Theme.accent : Theme.textSecondary
             }

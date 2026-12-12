@@ -1,31 +1,46 @@
 import QtQuick
 import "."
-import "../themes"
+import "../../themes"
+import "calendar"
 
 Row {
     id: root
     spacing: 6
 
     property string lastResponse: ""
+    DateTimeWidget {
+        id: dateTime
+        onClicked: calendarPopup.visible ? calendarPopup.close() : calendarPopup.open()
+
+        CalendarPopup {
+            id: calendarPopup
+            y: dateTime.height + 6
+            x: dateTime.width - width
+        }
+    }
 
     TopBarButton {
-        iconPath: "../icons/terminal.svg"
+        iconPath: "../../icons/terminal.svg"
         // onClicked: backend.openTerminal()
     }
     TopBarButton {
-        iconPath: Theme.isDark ? "../icons/dark_mode.svg" : "../icons/light_mode.svg"
+        iconPath: Theme.isDark ? "../../icons/dark_mode.svg" : "../../icons/light_mode.svg"
         iconRotation: Theme.isDark ? 0 : 180
-        onClicked: Theme.isDark = !Theme.isDark
+        onClicked: {
+            var isDark = !Theme.isDark
+            Theme.isDark = isDark
+            snapshotFacade.setTheme(isDark)
+        }
     }
 
     TopBarButton {
-        iconPath: "../icons/settings.svg"
+        iconPath: "../../icons/settings.svg"
         // onClicked: settingsPopup.open()
     }
 
     TopBarButton {
         id: brightnessBtn
-        iconPath: "../icons/brightness.svg"
+        iconPath: "../../icons/brightness.svg"
         labelText: sysFacade.brightness + "%"
         onClicked: brightnessPopup.open()
 
@@ -34,7 +49,7 @@ Row {
             y: brightnessBtn.height + 6
             x: brightnessBtn.width - width
             title: "Яскравість"
-            iconPath: "../icons/brightness.svg"
+            iconPath: "../../icons/brightness.svg"
             from: 5
             to: 100
             value: sysFacade.brightness
@@ -47,8 +62,8 @@ Row {
     TopBarButton {
         id: volumeBtn
         iconPath: (sysFacade.muted || sysFacade.volume === 0)
-            ? "../icons/volume_off.svg"
-            : (sysFacade.volume < 50 ? "../icons/volume_low.svg" : "../icons/volume_hight.svg")
+            ? "../../icons/volume_off.svg"
+            : (sysFacade.volume < 50 ? "../../icons/volume_low.svg" : "../../icons/volume_hight.svg")
         labelText: sysFacade.volume + "%"
         onClicked: volumePopup.open()
 
@@ -61,7 +76,7 @@ Row {
 
     TopBarButton {
         id: wifiBtn
-        iconPath: "../icons/wifi.svg"
+        iconPath: "../../icons/wifi.svg"
         labelText: sysFacade.wifiEnabled ? "Wi-Fi" : "Wi-Fi вимк."
         onClicked: wifiPopup.open()
 
