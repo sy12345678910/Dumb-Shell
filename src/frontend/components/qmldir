@@ -1,2 +1,3 @@
-PromptBox 1.0 PromptBox.qml
-TopBar 1.0 promptbox/
+PromptBox 1.0 promptBox/
+TopBar 1.0 topbar/
+chat 1.0 chat/

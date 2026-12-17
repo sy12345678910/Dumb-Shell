@@ -1,0 +1,58 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls
+import "../../themes"
+
+Item {
+    id: root
+
+    Component.onCompleted: chatFacade.refreshSessions()
+
+    ListView {
+        id: chatList
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 32, 760)
+        height: parent.height
+        clip: true
+        spacing: 10
+        model: chatFacade.sessionsModel
+
+        header: Item {
+            width: chatList.width
+            height: 44
+
+            Label {
+                anchors.centerIn: parent
+                text: "Історія чатів"
+                color: Theme.textPrimary
+                font.pixelSize: 15
+                font.bold: true
+            }
+        }
+
+        delegate: Item {
+            required property var model
+            width: chatList.width
+            height: 88
+
+            SessionCard {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.min(parent.width - 24, 360)
+                sessionId: model.sessionId
+                title: model.title
+                modelName: model.modelName
+                updatedAt: model.updatedAt
+                onOpenRequested: sessionId => chatFacade.selectChat(sessionId)
+                onDeleteRequested: sessionId => chatFacade.deleteChat(sessionId)
+            }
+        }
+
+        Label {
+            anchors.centerIn: parent
+            visible: chatFacade.sessionsCount === 0
+            text: "Чатів ще немає"
+            color: Theme.textSecondary
+        }
+    }
+}

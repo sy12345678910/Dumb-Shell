@@ -4,7 +4,7 @@ from pydantic import ValidationError
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from schemas.schemas import ThemeSnapshotSchema
-from system_shapshot.base_snapshot import BaseSnapshot
+from snapshots.base_snapshot import BaseSnapshot
 
 
 class ThemeSnapshot(BaseSnapshot):
@@ -31,9 +31,9 @@ class ThemeSnapshot(BaseSnapshot):
 
         self._timer.start()
 
-    @property
-    def is_dark(self) -> bool:
-        return self._is_dark
+    
+    # def is_dark(self) -> bool:
+    #     return self._is_dark
 
     def set_theme(self, is_dark: bool) -> None:
         self._is_dark = bool(is_dark)

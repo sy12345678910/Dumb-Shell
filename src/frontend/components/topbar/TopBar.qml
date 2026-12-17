@@ -21,8 +21,9 @@ Row {
 
     TopBarButton {
         iconPath: "../../icons/terminal.svg"
-        // onClicked: backend.openTerminal()
+        onClicked: sysFacade.startTerminalAt(sysFacade.homePath)
     }
+
     TopBarButton {
         iconPath: Theme.isDark ? "../../icons/dark_mode.svg" : "../../icons/light_mode.svg"
         iconRotation: Theme.isDark ? 0 : 180

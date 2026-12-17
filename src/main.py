@@ -7,6 +7,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 
 from facades_for_qml.communication_with_system_facade import CommunicationWithSystemFacade
 from facades_for_qml.snapshot_facade import SnapshotFacade
+from facades_for_qml.chat_facade import ChatFacade
 
 def main():
     app = QGuiApplication(sys.argv)
@@ -24,8 +25,10 @@ def main():
 def set_facaces(engine: QQmlApplicationEngine, app: QGuiApplication) -> None:
     sys_facade = CommunicationWithSystemFacade(parent=app)
     snapshot_facade = SnapshotFacade(parent=app)
+    chat_facade = ChatFacade(parent=app)
     engine.rootContext().setContextProperty("sysFacade", sys_facade)
     engine.rootContext().setContextProperty("snapshotFacade", snapshot_facade)
+    engine.rootContext().setContextProperty("chatFacade", chat_facade)
 
 
 if __name__ == "__main__":

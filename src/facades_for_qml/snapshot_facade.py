@@ -1,6 +1,6 @@
 from PySide6.QtCore import QObject, Property, Signal, Slot
 
-from system_shapshot.theme_snapshot import ThemeSnapshot
+from snapshots.theme_snapshot import ThemeSnapshot
 
 
 class SnapshotFacade(QObject):

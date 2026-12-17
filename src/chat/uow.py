@@ -1,0 +1,31 @@
+from chat.connection import DatabaseConnection
+from chat.message_repo import MessageRepository
+from chat.session_repo import ChatSessionRepository
+
+
+class ChatUnitOfWork:
+    def __init__(self, connection: DatabaseConnection) -> None:
+        self.connection = connection
+        self.sessions: ChatSessionRepository | None = None
+        self.messages: MessageRepository | None = None
+
+    async def __aenter__(self) -> "ChatUnitOfWork":
+        db = await self.connection.connect()
+        self.sessions = ChatSessionRepository(db)
+        self.messages = MessageRepository(db)
+        return self
+
+    async def __aexit__(self, exc_type, exc, traceback) -> None:
+        if exc_type is None:
+            await self.commit()
+        else:
+            await self.rollback()
+
+    async def commit(self) -> None:
+        await self.connection.connection.commit()
+
+    async def rollback(self) -> None:
+        await self.connection.connection.rollback()
+
+    async def close(self) -> None:
+        await self.connection.close()

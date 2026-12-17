@@ -8,3 +8,4 @@ WifiNetworkItem 1.0 WifiNetworkItem.qml
 DateTimeWidget 1.0 DateTimeWidget.qml
 calendar 1.0 calendar/
 PowerPopup 1.0 PowerPopup.qml
+TerminalPopup 1.0 TerminalPopup.qml

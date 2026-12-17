@@ -1,8 +1,10 @@
-from PySide6.QtCore import QObject, Property, Signal, Slot
+from pathlib import Path
+from PySide6.QtCore import QObject, Property, Signal, Slot, QStandardPaths
 from communication_with_system.audio import GetAudio
 from communication_with_system.brightness import GetBrightness
 from communication_with_system.wifi.wifi import GetWifi
 from communication_with_system.power_controller import PowerController
+from communication_with_system.terminal import start_terminal
 
 class CommunicationWithSystemFacade(QObject):
     volumeChanged = Signal()
@@ -11,6 +13,9 @@ class CommunicationWithSystemFacade(QObject):
     wifiChanged = Signal()
     networksChanged = Signal()
     powerChanged = Signal()
+    commandOutputReady = Signal(str)
+    terminalRunningChanged = Signal()
+
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -18,6 +23,7 @@ class CommunicationWithSystemFacade(QObject):
         self._brightness = GetBrightness(self)
         self._wifi = GetWifi(self)
         self.power_controller = PowerController(self)
+        self._terminal_processes: set[object] = set()
 
         self._audio.valueChanged.connect(self._on_audio_changed)
         self._brightness.valueChanged.connect(lambda _: self.brightnessChanged.emit())
@@ -54,6 +60,22 @@ class CommunicationWithSystemFacade(QObject):
     @Property(list, notify=networksChanged)
     def networks(self) -> list:
         return self._wifi.get_networks()
+    
+    @Property(bool, notify=wifiChanged)
+    def wifiEnabled(self) -> bool:
+        return self._wifi.isWifiEnabled()
+
+    @Property(bool, notify=terminalRunningChanged)
+    def terminalRunning(self) -> bool:
+        return bool(self._terminal_processes)
+
+    @Property(str, constant=True)
+    def homePath(self):
+        return str(Path.home())
+
+    @Property(str, constant=True)
+    def downloadsPath(self):
+        return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
 
     @Slot(int)
     def setVolume(self, value: int) -> None:
@@ -86,10 +108,6 @@ class CommunicationWithSystemFacade(QObject):
     def refreshWifi(self) -> None:
         self._wifi.refresh(rescan=True)
 
-    @Property(bool, notify=wifiChanged)
-    def wifiEnabled(self) -> bool:
-        return self._wifi.isWifiEnabled()
-
     @Slot()
     def shutdown(self) -> None:
         self.power_controller.execute("shutdown")
@@ -120,3 +138,7 @@ class CommunicationWithSystemFacade(QObject):
         if action_name in {"shutdown", "reboot", "suspend", "hibernate", "logout"}:
             self.power_controller.execute(action_name)
             self.powerChanged.emit()
+    @Slot(str)
+    def startTerminalAt(self, target_path):
+        work_dir = target_path if target_path and Path(target_path).exists() else str(Path.home())
+        start_terminal(work_dir)

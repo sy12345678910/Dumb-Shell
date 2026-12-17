@@ -1,10 +1,12 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
 import "themes"
-import "components"
 import "components/topbar"
+import "components/chat"
 
 Window {
     id: mainWindow
@@ -35,27 +37,9 @@ Window {
             Layout.alignment: Qt.AlignRight
         }
 
-        ScrollView {
+        ChatView {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true
-
-            TextArea {
-                readOnly: true
-                wrapMode: TextArea.Wrap
-                text: mainWindow.outputText !== "" ? mainWindow.outputText : "Тут буде текст відповіді..."
-                color: mainWindow.outputText !== "" ? Theme.textPrimary : Theme.textSecondary
-                font.pixelSize: 14
-                padding: 8
-                background: null
-            }
-        }
-
-        PromptBox {
-            Layout.fillWidth: true
-            onSubmitted: function(message, option1, option2) {
-                mainWindow.outputText = "[" + option1 + " | " + option2 + "]\n" + message
-            }
         }
     }
 }
