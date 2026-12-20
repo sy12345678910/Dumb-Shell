@@ -1,0 +1,93 @@
+import os
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from chat.chat import ChatService
+
+
+class ChatFacade(QObject):
+    sessionsChanged = Signal()
+    messagesChanged = Signal()
+    selectedSessionChanged = Signal()
+    busyChanged = Signal()
+    errorChanged = Signal()
+
+    def __init__(
+        self,
+        parent: QObject | None = None,
+        path_db: str | os.PathLike[str] | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self._chat = ChatService(self, path_db=path_db)
+        self._chat.sessionsChanged.connect(self.sessionsChanged)
+        self._chat.messagesChanged.connect(self.messagesChanged)
+        self._chat.selectedSessionChanged.connect(self.selectedSessionChanged)
+        self._chat.busyChanged.connect(self.busyChanged)
+        self._chat.errorChanged.connect(self.errorChanged)
+
+    @Property(QObject, notify=sessionsChanged)
+    def sessionsModel(self) -> QObject:
+        return self._chat.sessions_model
+
+    @Property(QObject, notify=messagesChanged)
+    def messagesModel(self) -> QObject:
+        return self._chat.messages_model
+
+    @Property(str, notify=selectedSessionChanged)
+    def selectedSessionId(self) -> str:
+        return self._chat.selected_session_id
+
+    @Property(bool, notify=busyChanged)
+    def busy(self) -> bool:
+        return self._chat.busy
+
+    @Property(str, notify=errorChanged)
+    def errorText(self) -> str:
+        return self._chat.error_text
+
+    @Property(str, notify=selectedSessionChanged)
+    def selectedSessionTitle(self) -> str:
+        return self._chat.selected_session_title
+
+    @Property(int, notify=sessionsChanged)
+    def sessionsCount(self) -> int:
+        return self._chat.sessions_count
+
+    @Slot()
+    def refreshSessions(self) -> None:
+        self._chat.refresh_sessions()
+
+    @Slot(str)
+    def selectChat(self, session_id: str) -> None:
+        self._chat.select_chat(session_id)
+
+    @Slot(str)
+    def createChat(self, text: str) -> None:
+        self._chat.create_chat(text)
+
+    @Slot(str)
+    def sendMessage(self, text: str) -> None:
+        self._chat.send_message(text)
+
+    @Slot(str, str, str, str)
+    def addAssistantMessage(
+        self,
+        session_id: str,
+        content: str,
+        model_name: str,
+        actions_json: str,
+    ) -> None:
+        self._chat.add_assistant_message(
+            session_id,
+            content,
+            model_name or None,
+            actions_json or None,
+        )
+
+    @Slot()
+    def clearSelectedChat(self) -> None:
+        self._chat.clear_selected_chat()
+
+    @Slot(str)
+    def deleteChat(self, session_id: str) -> None:
+        self._chat.delete_chat(session_id)

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import "../../themes"
 
@@ -19,36 +20,39 @@ Item {
 
         Item { Layout.fillWidth: true; visible: root.messageRole !== "user" }
 
-        Column {
+        ColumnLayout {
             id: bubble
-            Layout.maximumWidth: root.width * 0.75
+
+            Layout.preferredWidth: 520
+            Layout.maximumWidth: 520
             spacing: 4
 
-            Text {
+            Label {
                 visible: root.messageRole !== "user"
                 text: root.modelName
                 color: Theme.textSecondary
                 font.pixelSize: 10
             }
 
-            Rectangle {
-                width: messageText.implicitWidth + 24
-                height: messageText.implicitHeight + 16
-                radius: 10
-                color: root.messageRole === "user" ? Theme.accent : Theme.surfaceHover
+            TextArea {
+                Layout.fillWidth: true
 
-                Text {
-                    id: messageText
-                    anchors.centerIn: parent
-                    width: Math.min(root.width * 0.75 - 24, 520)
-                    text: root.content
-                    color: root.messageRole === "user" ? Theme.bg : Theme.textPrimary
-                    font.pixelSize: 13
-                    wrapMode: Text.Wrap
+                readOnly: true
+                selectByMouse: true
+                wrapMode: TextArea.Wrap
+                text: root.content
+                color: root.messageRole === "user" ? Theme.bg : Theme.textPrimary
+                font.pixelSize: 13
+                padding: 12
+
+                implicitHeight: Math.max(72, contentHeight + topPadding + bottomPadding)
+
+                background: Rectangle {
+                    radius: 10
+                    color: root.messageRole === "user" ? Theme.accent : Theme.surfaceHover
                 }
             }
         }
-
         Item { Layout.fillWidth: true; visible: root.messageRole === "user" }
     }
 }

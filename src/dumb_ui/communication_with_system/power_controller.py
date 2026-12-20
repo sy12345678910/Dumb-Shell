@@ -8,10 +8,10 @@ class PowerController(QObject):
         super().__init__(parent)
         self._actions: dict[str, list[str]] = {
             "shutdown": ["systemctl", "poweroff"],
-            "reboot": ["systemctl", "reboot"],
-            "suspend": ["systemctl", "suspend"],
-            "hibernate": ["systemctl", "hibernate"],
-            "logout": ["loginctl", "terminate-user", getpass.getuser()],
+            "reboot": ["systemctl", "reboot", "-i"],
+            "suspend": ["systemctl", "suspend", "-i"],
+            "hibernate": ["systemctl", "hibernate", "-i"],
+            "logout": ["loginctl", "terminate-user", "-i", getpass.getuser()],
         }
 
     def execute(self, action_name: str) -> bool:

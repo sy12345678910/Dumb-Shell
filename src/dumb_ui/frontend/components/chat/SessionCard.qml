@@ -17,6 +17,7 @@ ItemDelegate {
 
     implicitWidth: 360
     implicitHeight: 88
+    hoverEnabled: true
 
     contentItem: Column {
         spacing: 5
@@ -27,14 +28,14 @@ ItemDelegate {
             font.pixelSize: 14
             font.bold: true
             elide: Text.ElideRight
-            width: root.width - 24
+            width: root.width - 48
         }
 
         Text {
             text: root.modelName
             color: Theme.textSecondary
             font.pixelSize: 11
-            width: root.width - 24
+            width: root.width - 48
         }
 
         Text {
@@ -46,18 +47,23 @@ ItemDelegate {
 
     background: Rectangle {
         radius: 12
-        color: root.hovered ? Theme.surfaceHover : Theme.surface
+        color: (root.hovered || deleteButton.hovered) ? Theme.surfaceHover : Theme.surface
         border.width: 1
-        border.color: root.hovered ? Theme.accent : Theme.border
+        border.color: (root.hovered || deleteButton.hovered) ? Theme.accent : Theme.border
+    }
 
-        ToolButton {
-            visible: root.hovered
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.margins: 6
-            text: "×"
-            onClicked: root.deleteRequested(root.sessionId)
-        }
+    ToolButton {
+        id: deleteButton
+        z: 1
+        visible: root.hovered || deleteButton.hovered
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 6
+        width: 28
+        height: 28
+        padding: 0
+        text: "×"
+        onClicked: root.deleteRequested(root.sessionId)
     }
 
     onClicked: root.openRequested(root.sessionId)

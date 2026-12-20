@@ -1,0 +1,98 @@
+import asyncio
+
+import pytest
+from dbus_fast.service import ServiceInterface
+
+from dumb_core.api_gatewey import CoreDBusInterface
+from dumb_core.engine import DumbCoreEngine
+from shared.ipc_schemas import (
+    ApprovalRequestPayload,
+    ProgressPayload,
+    PromptRequest,
+    PromptResponse,
+)
+
+
+def _get_dbus_method(interface: CoreDBusInterface, name: str):
+    for m in ServiceInterface._get_methods(interface):
+        if m.name == name:
+            return m.fn
+    raise AssertionError(f"D-Bus method {name!r} not found")
+
+
+class _StubEngine(DumbCoreEngine):
+    def __init__(self) -> None:
+        super().__init__()
+        self.stopped_reason: str | None = None
+
+    async def run(self, request: PromptRequest, on_progress=None, on_approval=None) -> PromptResponse:
+        if on_progress is not None:
+            on_progress(ProgressPayload(session_id=request.session_id, stage="started", message="hi"))
+
+        approved = True
+        if on_approval is not None:
+            approved = await on_approval(
+                ApprovalRequestPayload(action_id="act-1", action_name="shell_exec")
+            )
+
+        return PromptResponse(
+            session_id=request.session_id,
+            content=f"ok:{request.text}" if approved else "rejected",
+            error=None,
+        )
+
+    def stop(self, reason: str = "Stopped by user") -> None:
+        self.stopped_reason = reason
+
+
+@pytest.mark.asyncio
+async def test_api_server_facade_forwards_prompt_progress_and_approval() -> None:
+    engine = _StubEngine()
+    interface = CoreDBusInterface(engine=engine)
+
+    ping = _get_dbus_method(interface, "Ping")
+    send_prompt = _get_dbus_method(interface, "SendPrompt")
+    resolve_approval = _get_dbus_method(interface, "ResolveApproval")
+    stop = _get_dbus_method(interface, "Stop")
+
+    assert ping(interface) == "pong"
+
+    emitted_progress: list[str] = []
+    emitted_approvals: list[str] = []
+    interface.Progress = lambda payload: emitted_progress.append(payload)  # type: ignore[method-assign]
+    interface.ApprovalRequested = lambda payload: emitted_approvals.append(payload)  # type: ignore[method-assign]
+
+    request = PromptRequest(
+        session_id="sess-1",
+        text="Привіт",
+        model_name="gemma4:e4b",
+        provider="ollama",
+    )
+
+    task = asyncio.create_task(send_prompt(interface, request.model_dump_json()))
+    await asyncio.sleep(0)
+
+    assert len(emitted_progress) == 1
+    assert len(emitted_approvals) == 1
+    assert resolve_approval(interface, "act-1", True) is True
+
+    raw_response = await task
+    response = PromptResponse.model_validate_json(raw_response)
+    assert response.session_id == "sess-1"
+    assert response.content == "ok:Привіт"
+    assert response.error is None
+
+    assert stop(interface, "User cancelled") is True
+    assert engine.stopped_reason == "User cancelled"
+
+
+@pytest.mark.asyncio
+async def test_api_server_facade_invalid_prompt_returns_error() -> None:
+    interface = CoreDBusInterface(engine=_StubEngine())
+    send_prompt = _get_dbus_method(interface, "SendPrompt")
+
+    raw_response = await send_prompt(interface, "{bad json")
+    response = PromptResponse.model_validate_json(raw_response)
+
+    assert response.error is not None
+    assert "Invalid PromptRequest" in response.error
