@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../themes"
+import "../ui_components"
 
 Item {
     id: root
@@ -27,21 +28,18 @@ Item {
             Layout.maximumWidth: 520
             spacing: 4
 
-            Label {
+            DumbLabel {
                 visible: root.messageRole !== "user"
                 text: root.modelName
                 color: Theme.textSecondary
                 font.pixelSize: 10
             }
 
-            TextArea {
+            DumbTextArea {
                 Layout.fillWidth: true
 
                 readOnly: true
-                selectByMouse: true
-                wrapMode: TextArea.Wrap
                 text: root.content
-                color: root.messageRole === "user" ? Theme.bg : Theme.textPrimary
                 font.pixelSize: 13
                 padding: 12
 

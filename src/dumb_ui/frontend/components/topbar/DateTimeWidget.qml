@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../themes"
+import "../ui_components"
 
 ToolButton {
     id: control
@@ -24,7 +25,7 @@ ToolButton {
             anchors.centerIn: parent
             spacing: 6
 
-            Text {
+            DumbText {
                 text: Qt.formatTime(control.currentDate, "hh:mm")
                 color: Theme.textPrimary
                 font.pixelSize: 12
@@ -32,7 +33,7 @@ ToolButton {
                 Layout.alignment: Qt.AlignHCenter
             }
 
-            Text {
+            DumbText {
                 text: Qt.formatDate(control.currentDate, "dd.MM.yyyy") 
                 color: Theme.textSecondary !== undefined ? Theme.textSecondary : Theme.textPrimary
                 opacity: Theme.textSecondary !== undefined ? 1.0 : 0.7
@@ -42,10 +43,9 @@ ToolButton {
         }
     }
 
-    background: Rectangle {
-        radius: 8
-        color: control.down ? Theme.border : (control.hovered ? Theme.surfaceHover : "transparent")
-        Behavior on color { ColorAnimation { duration: 250 } }
+    background: TopBarButtonBackground {
+        hovered: control.hovered
+        pressed: control.down
     }
 }
 

@@ -3,8 +3,9 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "../../themes"
+import "../ui_components"
 
-Popup {
+ShellPopup {
     id: root
 
     property string title: ""
@@ -16,18 +17,6 @@ Popup {
     signal valueEdited(real newValue)
 
     width: 230
-    padding: 12
-    modal: false
-    focus: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-
-    background: Rectangle {
-        radius: 12
-        color: Theme.surface
-        border.width: 1
-        border.color: Theme.border
-    }
-
     contentItem: ColumnLayout {
         spacing: 10
 
@@ -45,7 +34,7 @@ Popup {
                 color: Theme.textPrimary
             }
 
-            Label {
+            DumbLabel {
                 text: root.title
                 color: Theme.textPrimary
                 font.pixelSize: 13
@@ -53,7 +42,7 @@ Popup {
                 Layout.fillWidth: true
             }
 
-            Label {
+            DumbLabel {
                 text: Math.round(slider.value) + "%"
                 color: Theme.textSecondary
                 font.pixelSize: 12

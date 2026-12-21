@@ -5,6 +5,7 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "../../themes"
+import "../ui_components"
 
 RowLayout {
     id: root
@@ -29,7 +30,7 @@ RowLayout {
 
     spacing: 8
 
-    TextField {
+    DumbTextField {
         id: inputField
         Layout.fillWidth: true
         implicitHeight: 36
@@ -50,7 +51,7 @@ RowLayout {
         }
     }
 
-    ToolButton {
+    DumbToolButton {
         id: actionButton
         implicitWidth: 32
         implicitHeight: 32

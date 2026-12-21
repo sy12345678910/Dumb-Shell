@@ -61,7 +61,7 @@ class CoreFacade(QObject):
         self,
         session_id: str,
         text: str,
-        model_name: str = "gemma4:26b",
+        model_name: str = "gemma4:e4b",
         provider: str = "ollama",
     ) -> None:
         content = text.strip()
@@ -77,7 +77,7 @@ class CoreFacade(QObject):
         request = PromptRequest(
             session_id=session_id,
             text=content,
-            model_name=model_name or "gemma4:26b",
+            model_name=model_name or "gemma4:e4b",
             provider=provider or "ollama",
         )
         self._adapter.send_prompt(request)

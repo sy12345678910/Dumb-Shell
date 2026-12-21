@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import "../../themes"
+import "../ui_components"
 
 Item {
     id: root
@@ -22,7 +23,7 @@ Item {
             width: chatList.width
             height: 44
 
-            Label {
+            DumbLabel {
                 anchors.centerIn: parent
                 text: "Історія чатів"
                 color: Theme.textPrimary
@@ -48,7 +49,7 @@ Item {
             }
         }
 
-        Label {
+        DumbLabel {
             anchors.centerIn: parent
             visible: chatFacade.sessionsCount === 0
             text: "Чатів ще немає"

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../../themes"
+import "../../ui_components"
 
 RowLayout {
     id: header
@@ -14,7 +15,7 @@ RowLayout {
     signal nextClicked()
     signal todayClicked()
 
-    Text {
+    DumbText {
         text: header.titleText
         color: Theme.textPrimary
         font.pixelSize: 13
@@ -29,13 +30,13 @@ RowLayout {
         padding: 0
         onClicked: header.todayClicked()
 
-        contentItem: Text {
+        contentItem: DumbText {
             text: "•"
             color: Theme.accent !== undefined ? Theme.accent : "#3b82f6"
             font.pixelSize: 14
             font.bold: true
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: DumbText.AlignHCenter
+            verticalAlignment: DumbText.AlignVCenter
         }
         background: Rectangle {
             radius: 6
@@ -53,8 +54,8 @@ RowLayout {
             text: "‹"
             color: Theme.textPrimary
             font.pixelSize: 15
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: DumbText.AlignHCenter
+            verticalAlignment: DumbText.AlignVCenter
         }
         background: Rectangle {
             radius: 6
@@ -72,8 +73,8 @@ RowLayout {
             text: "›"
             color: Theme.textPrimary
             font.pixelSize: 15
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: DumbText.AlignHCenter
+            verticalAlignment: DumbText.AlignVCenter
         }
         background: Rectangle {
             radius: 6

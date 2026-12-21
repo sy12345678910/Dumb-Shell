@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../themes"
+import "../ui_components"
 
 Rectangle {
     id: item
@@ -29,19 +30,19 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 8
 
-            Label {
+            DumbLabel {
                 text: item.network.signal + "%"
                 color: item.network.active ? Theme.accent : Theme.textSecondary
                 font.pixelSize: 11; font.bold: true
                 Layout.preferredWidth: 32
             }
-            Label {
+            DumbLabel {
                 text: item.network.ssid
                 color: item.network.active ? Theme.accent : Theme.textPrimary
                 font.pixelSize: 12; font.bold: item.network.active
-                elide: Text.ElideRight; Layout.fillWidth: true
+                elide: DumbText.ElideRight; Layout.fillWidth: true
             }
-            Label { visible: item.network.secure && !item.network.active; text: "🔒"; font.pixelSize: 11 }
+            DumbLabel { visible: item.network.secure && !item.network.active; text: "🔒"; font.pixelSize: 11 }
             ToolButton {
                 visible: item.network.active
                 text: "✕"; implicitWidth: 22; implicitHeight: 22
@@ -54,13 +55,13 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 6
 
-            TextField {
+            DumbTextField {
                 id: pwd
                 Layout.fillWidth: true; implicitHeight: 28
                 placeholderText: "Пароль..."; echoMode: TextInput.Password
                 onAccepted: { item.connectClicked(item.network.ssid, text); text = "" }
             }
-            Button {
+            DumbButton {
                 text: "ОК"; implicitWidth: 40; implicitHeight: 28
                 onClicked: { item.connectClicked(item.network.ssid, pwd.text); pwd.text = "" }
             }

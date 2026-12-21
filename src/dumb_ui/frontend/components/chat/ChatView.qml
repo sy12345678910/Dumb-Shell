@@ -5,6 +5,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../themes"
 import "../promptBox"
+import "../ui_components"
 
 ColumnLayout {
     id: root
@@ -62,7 +63,7 @@ ColumnLayout {
         ActiveChatView {}
     }
 
-    Label {
+    DumbLabel {
         visible: coreFacade.activityLog !== ""
         Layout.fillWidth: true
         text: "Дії агента"
@@ -85,13 +86,13 @@ ColumnLayout {
             border.color: Theme.border
         }
 
-        TextArea {
+        DumbTextArea {
             id: logArea
             readOnly: true
-            selectByMouse: true
-            wrapMode: TextArea.Wrap
+            // selectByMouse: true
+            // wrapMode: TextArea.Wrap
             text: coreFacade.activityLog
-            color: Theme.textPrimary
+            // color: Theme.textPrimary
             font.pixelSize: 12
             background: null
 
@@ -104,7 +105,7 @@ ColumnLayout {
         }
     }
 
-    Label {
+    DumbLabel {
         visible: chatFacade.errorText !== "" || coreFacade.errorText !== ""
         Layout.fillWidth: true
         text: coreFacade.errorText !== "" ? coreFacade.errorText : chatFacade.errorText

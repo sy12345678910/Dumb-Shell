@@ -1,5 +1,6 @@
 TopBar 1.0 TopBar.qml
 TopBarButton 1.0 TopBarButton.qml
+TopBarButtonBackground 1.0 TopBarButtonBackground.qml
 SystemSlider 1.0 SystemSlider.qml
 VolumeSlider 1.0 VolumeSlider.qml
 WifiPopup 1.0 WifiPopup.qml
@@ -9,3 +10,4 @@ DateTimeWidget 1.0 DateTimeWidget.qml
 calendar 1.0 calendar/
 PowerPopup 1.0 PowerPopup.qml
 TerminalPopup 1.0 TerminalPopup.qml
+SettingsPopup  1.0 SettingsPopup.qml

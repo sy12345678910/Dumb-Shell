@@ -1,0 +1,9 @@
+DumbText 1.0 Text.qml
+DumbSwitcher 1.0 Switcher.qml
+DumbButton 1.0 Button.qml
+DumbComboBox 1.0 ComboBox.qml
+DumbLabel 1.0 Label.qml
+DumbTextField 1.0 TextField.qml
+DumbToolButton 1.0 ToolButton.qml
+DumbTextArea 1.0 TextArea.qml
+FocusFrame 1.0 FocusFrame.qml

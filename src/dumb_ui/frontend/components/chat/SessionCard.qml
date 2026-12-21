@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import "../../themes"
+import "../ui_components"
 
 ItemDelegate {
     id: root
@@ -22,7 +23,7 @@ ItemDelegate {
     contentItem: Column {
         spacing: 5
 
-        Text {
+        DumbText {
             text: root.title
             color: Theme.textPrimary
             font.pixelSize: 14
@@ -31,14 +32,14 @@ ItemDelegate {
             width: root.width - 48
         }
 
-        Text {
+        DumbText {
             text: root.modelName
             color: Theme.textSecondary
             font.pixelSize: 11
             width: root.width - 48
         }
 
-        Text {
+        DumbText {
             text: root.updatedAt
             color: Theme.textSecondary
             font.pixelSize: 10
@@ -52,7 +53,7 @@ ItemDelegate {
         border.color: (root.hovered || deleteButton.hovered) ? Theme.accent : Theme.border
     }
 
-    ToolButton {
+    DumbToolButton {
         id: deleteButton
         z: 1
         visible: root.hovered || deleteButton.hovered

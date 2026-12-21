@@ -1,5 +1,6 @@
 import QtQuick
 import "../../../themes"
+import "../../ui_components"
 
 Rectangle {
     id: cell
@@ -18,7 +19,7 @@ Rectangle {
 
     Behavior on color { ColorAnimation { duration: 150 } }
 
-    Text {
+    DumbText {
         anchors.centerIn: parent
         text: cell.dayNumber
         font.pixelSize: 11

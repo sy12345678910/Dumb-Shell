@@ -1,10 +1,10 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../themes"
 import "."
-
-pragma ComponentBehavior: Bound
+import "../ui_components"
 
 ShellPopup {
     id: root
@@ -21,7 +21,7 @@ ShellPopup {
     contentItem: ColumnLayout {
         spacing: 6
 
-        Label {
+        DumbLabel {
             text: "Живлення"
             color: Theme.textSecondary
             font.pixelSize: 11

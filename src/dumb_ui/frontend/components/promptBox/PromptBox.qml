@@ -5,6 +5,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../themes"
 import "."
+import "../ui_components"
 
 Rectangle {
     id: root
@@ -77,12 +78,21 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 8
 
-            StyledComboBox {
+            // StyledComboBox {
+            //     id: comboOne
+            //     model: ["Модель 1", "Модель 2", "Модель 3"]
+            // }
+
+            // StyledComboBox {
+            //     id: comboTwo
+            //     model: ["Режим: Чат", "Режим: Shell", "Режим: Пошук"]
+            // }
+            DumbComboBox {
                 id: comboOne
                 model: ["Модель 1", "Модель 2", "Модель 3"]
             }
 
-            StyledComboBox {
+            DumbComboBox {
                 id: comboTwo
                 model: ["Режим: Чат", "Режим: Shell", "Режим: Пошук"]
             }

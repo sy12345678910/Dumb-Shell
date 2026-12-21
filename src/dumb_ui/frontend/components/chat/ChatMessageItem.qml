@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import "../../themes"
+import "../ui_components"
 
 Item {
     id: root
@@ -29,7 +30,7 @@ Item {
             Layout.minimumWidth: Math.min(root.width * 0.75, 180)
             spacing: 4
 
-            Text {
+            DumbText {
                 visible: root.messageRole !== "user"
                 text: root.modelName
                 color: Theme.textSecondary
@@ -42,7 +43,7 @@ Item {
                 radius: 10
                 color: root.messageRole === "user" ? Theme.accent : Theme.surfaceHover
 
-                Text {
+                DumbText {
                     id: bubbleText
                     anchors.centerIn: parent
                     width: Math.min(root.width * 0.75 - 24, 520)

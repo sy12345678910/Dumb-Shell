@@ -3,8 +3,9 @@ import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "../../themes"
+import "../ui_components"
 
-ToolButton {
+DumbToolButton {
     id: control
     property string iconPath: ""
     property string labelText: ""
@@ -41,7 +42,7 @@ ToolButton {
                 Behavior on rotation { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }
             }
 
-            Text {
+            DumbText {
                 visible: control.labelText !== ""
                 text: control.labelText
                 color: Theme.textPrimary
@@ -52,9 +53,8 @@ ToolButton {
         }
     }
 
-    background: Rectangle {
-        radius: 8
-        color: control.down ? Theme.border : (control.hovered ? Theme.surfaceHover : "transparent")
-        Behavior on color { ColorAnimation { duration: 250 } }
+    background: TopBarButtonBackground {
+        hovered: control.hovered
+        pressed: control.down
     }
 }

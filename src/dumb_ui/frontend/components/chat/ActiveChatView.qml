@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../../themes"
+import "../ui_components"
 
 ColumnLayout {
     id: root
@@ -18,7 +19,7 @@ ColumnLayout {
             onClicked: chatFacade.clearSelectedChat()
         }
 
-        Label {
+        DumbLabel {
             Layout.fillWidth: true
             text: chatFacade.selectedSessionTitle
             color: Theme.textPrimary

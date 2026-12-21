@@ -35,9 +35,17 @@ Row {
     }
 
     TopBarButton {
+        id: settingsBtn 
         iconPath: "../../icons/settings.svg"
-        // onClicked: settingsPopup.open()
+        onClicked: settingsPopup.visible ? settingsPopup.close() : settingsPopup.open()
+        
+        SettingsPopup {
+            id: settingsPopup
+            y: settingsBtn.height + 6
+            x: settingsBtn.width - width
+        }
     }
+
 
     TopBarButton {
         id: brightnessBtn

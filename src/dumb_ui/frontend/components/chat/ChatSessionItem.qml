@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import "../../themes"
+import "../ui_components"
 
 ItemDelegate {
     id: root
@@ -24,7 +25,7 @@ ItemDelegate {
     contentItem: Column {
         spacing: 3
 
-        Text {
+        DumbText {
             width: root.width - 20
             text: root.title
             color: root.selected ? Theme.accent : Theme.textPrimary
@@ -33,7 +34,7 @@ ItemDelegate {
             elide: Text.ElideRight
         }
 
-        Text {
+        DumbText {
             width: root.width - 20
             text: root.modelName
             color: Theme.textSecondary

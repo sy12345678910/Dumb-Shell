@@ -4,6 +4,7 @@ import QtQuick.Controls.impl
 import QtQuick.Layouts
 import "../../themes"
 import "."
+import "../ui_components"
 
 ShellPopup {
     id: root
@@ -25,8 +26,8 @@ ShellPopup {
                 width: 16; height: 16
                 color: sysFacade.wifiEnabled ? Theme.accent : Theme.textSecondary
             }
-            Label { text: "Wi-Fi"; color: Theme.textPrimary; font.bold: true; Layout.fillWidth: true }
-            Switch {
+            DumbLabel { text: "Wi-Fi"; color: Theme.textPrimary; font.bold: true; Layout.fillWidth: true }
+            DumbSwitcher {
                 checked: sysFacade.wifiEnabled
                 onToggled: { root.expandedSsid = ""; sysFacade.toggleWifiRadio(checked) }
             }
@@ -34,7 +35,7 @@ ShellPopup {
 
         Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }
 
-        Label {
+        DumbLabel {
             visible: !sysFacade.wifiEnabled
             Layout.fillWidth: true; padding: 12
             text: "Wi-Fi вимкнено"; color: Theme.textSecondary; horizontalAlignment: Text.AlignHCenter
@@ -56,7 +57,7 @@ ShellPopup {
             }
         }
 
-        Button {
+        DumbButton {
             visible: sysFacade.wifiEnabled && sysFacade.wifiSsid !== ""
             Layout.fillWidth: true
             implicitHeight: 30
