@@ -10,8 +10,8 @@ import "components/chat"
 
 Window {
     id: mainWindow
-    width: 800
-    height: 480
+    width: 1024
+    height: 768
     visible: true
     color: Theme.bg
     title: "Dumb Shell"

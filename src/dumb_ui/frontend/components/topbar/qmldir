@@ -8,6 +8,7 @@ ShellPopup 1.0 ShellPopup.qml
 WifiNetworkItem 1.0 WifiNetworkItem.qml
 DateTimeWidget 1.0 DateTimeWidget.qml
 calendar 1.0 calendar/
+settings 1.0 settings/
 PowerPopup 1.0 PowerPopup.qml
 TerminalPopup 1.0 TerminalPopup.qml
 SettingsPopup  1.0 SettingsPopup.qml

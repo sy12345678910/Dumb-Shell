@@ -7,3 +7,4 @@ DumbTextField 1.0 TextField.qml
 DumbToolButton 1.0 ToolButton.qml
 DumbTextArea 1.0 TextArea.qml
 FocusFrame 1.0 FocusFrame.qml
+DumbIcon 1.0 Icon.qml
