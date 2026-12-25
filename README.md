@@ -52,7 +52,7 @@ Dumb Shell pairs a native Qt Quick top bar (audio, Wi-Fi, brightness, power) wit
 ### Installation
 
 ```bash
-git clone https://github.com
+git clone https://github.com/sy12345678910/Dumb-Shell.git
 cd Dumb-Shell
 uv sync
 ```
@@ -75,7 +75,7 @@ uv run dumb-db
 uv run dumb-core
 
 # Terminal 3: QML desktop shell
-uv run dumb-shell
+uv run dumb-ui
 ```
 
 or even simplier:

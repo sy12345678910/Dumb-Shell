@@ -4,6 +4,7 @@ from dumb_core import core_endpoint
 from dumb_db import db_endpoint
 from dumb_ui import ui_endpoint
 
+
 def main():
     process1 = multiprocessing.Process(target=db_endpoint.main)
     process2 = multiprocessing.Process(target=core_endpoint.main)
