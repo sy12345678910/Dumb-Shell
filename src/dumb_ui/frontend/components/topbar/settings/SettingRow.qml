@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../themes"
-import "../../ui_components"
+import themes
+import ui_components
 
 RowLayout {
     id: root
@@ -23,7 +23,7 @@ RowLayout {
         DumbText {
             text: root.subtitle
             isMuted: true
-            font.pixelSize: 11
+            font.pixelSize: Theme.scaledFont(11)
             visible: root.subtitle !== ""
             Layout.fillWidth: true
             wrapMode: Text.WordWrap

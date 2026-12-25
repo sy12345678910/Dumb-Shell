@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../../themes"
-import "../../ui_components"
+import themes
+import ui_components
 
 RowLayout {
     id: header
@@ -18,7 +18,7 @@ RowLayout {
     DumbText {
         text: header.titleText
         color: Theme.textPrimary
-        font.pixelSize: 13
+        font.pixelSize: Theme.scaledFont(13)
         font.bold: true
         Layout.fillWidth: true 
     }
@@ -33,7 +33,7 @@ RowLayout {
         contentItem: DumbText {
             text: "•"
             color: Theme.accent !== undefined ? Theme.accent : "#3b82f6"
-            font.pixelSize: 14
+            font.pixelSize: Theme.scaledFont(14)
             font.bold: true
             horizontalAlignment: DumbText.AlignHCenter
             verticalAlignment: DumbText.AlignVCenter
@@ -53,7 +53,7 @@ RowLayout {
         contentItem: Text {
             text: "‹"
             color: Theme.textPrimary
-            font.pixelSize: 15
+            font.pixelSize: Theme.scaledFont(15)
             horizontalAlignment: DumbText.AlignHCenter
             verticalAlignment: DumbText.AlignVCenter
         }
@@ -72,7 +72,7 @@ RowLayout {
         contentItem: Text {
             text: "›"
             color: Theme.textPrimary
-            font.pixelSize: 15
+            font.pixelSize: Theme.scaledFont(15)
             horizontalAlignment: DumbText.AlignHCenter
             verticalAlignment: DumbText.AlignVCenter
         }

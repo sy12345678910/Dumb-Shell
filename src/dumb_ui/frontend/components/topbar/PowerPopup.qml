@@ -2,9 +2,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../themes"
-import "."
-import "../ui_components"
+import themes
+import ui_components
 
 ShellPopup {
     id: root
@@ -22,19 +21,19 @@ ShellPopup {
         spacing: 6
 
         DumbLabel {
-            text: "Живлення"
+            text: qsTr("Живлення")
             color: Theme.textSecondary
-            font.pixelSize: 11
+            font.pixelSize: Theme.scaledFont(11)
             font.bold: true
             leftPadding: 6
         }
 
         Repeater {
             model: [
-                { id: "suspend", label: "Сплячий режим", danger: false },
-                { id: "logout", label: "Вийти із системи", danger: false },
-                { id: "reboot", label: "Перезавантажити", danger: true },
-                { id: "shutdown", label: "Вимкнути ПК", danger: true }
+                { id: "suspend", label: qsTr("Сплячий режим"), danger: false },
+                { id: "logout", label: qsTr("Вийти із системи"), danger: false },
+                { id: "reboot", label: qsTr("Перезавантажити"), danger: true },
+                { id: "shutdown", label: qsTr("Вимкнути ПК"), danger: true }
             ]
 
             delegate: Button {
@@ -56,12 +55,12 @@ ShellPopup {
 
                 contentItem: Text {
                     text: actionButton.isConfirming
-                        ? ("Підтвердити: " + actionButton.modelData.label + "?")
+                        ? qsTr("Підтвердити: %1?").arg(actionButton.modelData.label)
                         : actionButton.modelData.label
                     color: actionButton.isConfirming
                         ? "#FFFFFF"
                         : (actionButton.modelData.danger ? "#F85149" : Theme.textPrimary)
-                    font.pixelSize: 12
+                    font.pixelSize: Theme.scaledFont(12)
                     font.bold: actionButton.isConfirming
                     verticalAlignment: Text.AlignVCenter
                     leftPadding: 8

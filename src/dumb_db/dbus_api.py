@@ -1,0 +1,196 @@
+import asyncio
+import os
+from collections.abc import Callable
+from typing import Annotated
+
+from dbus_fast.aio import MessageBus
+from dbus_fast.annotations import DBusSignature
+from dbus_fast.service import ServiceInterface, method
+from pydantic import TypeAdapter
+
+from dumb_db.chat_db.storage import ChatStorageFacade
+from dumb_db.snapshots.storage import SnapshotStorageFacade
+from shared.chat_schemas import ChatMessageSchema, ChatSessionSchema
+from shared.dbus_service_names import (
+    DBUS_DB_INTERFACE_NAME,
+    DBUS_DB_OBJECT_PATH,
+    DBUS_DB_SERVICE_NAME,
+)
+from shared.ipc_schemas import ChatCreateRequest, ChatUpdateRequest
+from shared.memory_schemas import MemoryEntrySchema
+from shared.settings_schemas import SettingsSchema
+
+DBusStr = Annotated[str, DBusSignature("s")]
+DBusBool = Annotated[bool, DBusSignature("b")]
+DBusInt = Annotated[int, DBusSignature("i")]
+
+_SESSION_LIST = TypeAdapter(list[ChatSessionSchema])
+_MESSAGE_LIST = TypeAdapter(list[ChatMessageSchema])
+_MEMORY_LIST = TypeAdapter(list[MemoryEntrySchema])
+
+ChatStorageFactory = Callable[[], ChatStorageFacade]
+
+
+def _default_chat_storage() -> ChatStorageFacade:
+    return ChatStorageFacade()
+
+
+class DbInterface(ServiceInterface):
+    """D-Bus facade exposing chat storage and snapshot operations over JSON."""
+
+    def __init__(
+        self,
+        chat_storage_factory: ChatStorageFactory | None = None,
+        snapshot_dir: str | os.PathLike[str] | None = None,
+    ) -> None:
+        super().__init__(DBUS_DB_INTERFACE_NAME)
+        self._chat_storage_factory = chat_storage_factory or _default_chat_storage
+        self._snapshot_dir = snapshot_dir
+
+    def _snapshots(self) -> SnapshotStorageFacade:
+        if self._snapshot_dir is None:
+            return SnapshotStorageFacade()
+        return SnapshotStorageFacade(self._snapshot_dir)
+
+    @method()
+    def Ping(self) -> DBusStr:
+        return "pong"
+
+    @method()
+    async def CreateChat(self, request_json: DBusStr) -> DBusStr:
+        request = ChatCreateRequest.model_validate_json(request_json)
+        async with self._chat_storage_factory() as storage:
+            session_id = await storage.create_chat(
+                request.session_id, request.title, request.model_name
+            )
+            session = await storage.get_chat(session_id)
+        if session is None:
+            raise ValueError(f"Chat '{session_id}' was not created")
+        return session.model_dump_json()
+
+    @method()
+    async def GetChat(self, session_id: DBusStr) -> DBusStr:
+        async with self._chat_storage_factory() as storage:
+            session = await storage.get_chat(session_id)
+        return session.model_dump_json() if session is not None else ""
+
+    @method()
+    async def ListChats(self) -> DBusStr:
+        async with self._chat_storage_factory() as storage:
+            sessions = await storage.list_chats()
+        return _SESSION_LIST.dump_json(sessions).decode()
+
+    @method()
+    async def UpdateChat(self, request_json: DBusStr) -> DBusBool:
+        request = ChatUpdateRequest.model_validate_json(request_json)
+        async with self._chat_storage_factory() as storage:
+            return await storage.update_chat(
+                request.session_id, title=request.title, model_name=request.model_name
+            )
+
+    @method()
+    async def AddMessage(self, message_json: DBusStr) -> DBusStr:
+        message = ChatMessageSchema.model_validate_json(message_json)
+        async with self._chat_storage_factory() as storage:
+            saved = await storage.add_message(message)
+        return saved.model_dump_json()
+
+    @method()
+    async def GetMessages(self, session_id: DBusStr) -> DBusStr:
+        async with self._chat_storage_factory() as storage:
+            messages = await storage.get_messages(session_id)
+        return _MESSAGE_LIST.dump_json(messages).decode()
+
+    @method()
+    async def DeleteChat(self, session_id: DBusStr) -> DBusBool:
+        async with self._chat_storage_factory() as storage:
+            return await storage.delete_chat(session_id)
+
+    @method()
+    async def ChatExists(self, session_id: DBusStr) -> DBusBool:
+        async with self._chat_storage_factory() as storage:
+            return await storage.chat_exists(session_id)
+
+    @method()
+    async def AddMemory(self, memory_json: DBusStr) -> DBusStr:
+        entry = MemoryEntrySchema.model_validate_json(memory_json)
+        async with self._chat_storage_factory() as storage:
+            saved = await storage.add_memory(entry)
+        return saved.model_dump_json()
+
+    @method()
+    async def ListMemories(self) -> DBusStr:
+        async with self._chat_storage_factory() as storage:
+            entries = await storage.list_memories()
+        return _MEMORY_LIST.dump_json(entries).decode()
+
+    @method()
+    async def DeleteMemory(self, memory_id: DBusInt) -> DBusBool:
+        async with self._chat_storage_factory() as storage:
+            return await storage.delete_memory(memory_id)
+
+    @method()
+    async def GetSnapshot(self, owner: DBusStr, name: DBusStr) -> DBusStr:
+        return await self._snapshots().get_snapshot(owner, name) or ""
+
+    @method()
+    async def SaveSnapshot(self, owner: DBusStr, name: DBusStr, payload_json: DBusStr) -> DBusBool:
+        return await self._snapshots().save_snapshot(owner, name, payload_json)
+
+    @method()
+    async def DeleteSnapshot(self, owner: DBusStr, name: DBusStr) -> DBusBool:
+        return await self._snapshots().delete_snapshot(owner, name)
+
+    @method()
+    async def SaveSettings(self, settings_json: DBusStr) -> DBusBool:
+        settings = SettingsSchema.model_validate_json(settings_json)
+        return await self._snapshots().save_snapshot("ui", "settings", settings.model_dump_json())
+
+    @method()
+    async def LoadSettings(self) -> DBusStr:
+        snapshot = await self._snapshots().get_snapshot("ui", "settings")
+        return snapshot if snapshot else SettingsSchema().model_dump_json()
+
+
+class DbServer:
+    """Async D-Bus server hosting DbInterface on the session bus."""
+
+    def __init__(
+        self,
+        service_name: str = DBUS_DB_SERVICE_NAME,
+        object_path: str = DBUS_DB_OBJECT_PATH,
+        interface: DbInterface | None = None,
+    ) -> None:
+        self.service_name = service_name
+        self.object_path = object_path
+        self.interface = interface or DbInterface()
+        self._bus: MessageBus | None = None
+        self._stop_event = asyncio.Event()
+
+    async def start(self) -> None:
+        if self._bus is not None:
+            return
+        self._stop_event.clear()
+        self._bus = await MessageBus().connect()
+        self._bus.export(self.object_path, self.interface)
+        await self._bus.request_name(self.service_name)
+
+    async def stop(self) -> None:
+        self._stop_event.set()
+        if self._bus is not None:
+            self._bus.disconnect()
+            self._bus = None
+
+    async def run_forever(self) -> None:
+        await self.start()
+        try:
+            await self._stop_event.wait()
+        finally:
+            await self.stop()
+
+    async def __aenter__(self) -> "DbServer":
+        await self.start()
+        return self
+
+    async def __aexit__(self, *_args: object) -> None:
+        await self.stop()

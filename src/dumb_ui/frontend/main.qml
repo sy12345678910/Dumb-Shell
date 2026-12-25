@@ -4,9 +4,9 @@ import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
 import QtQuick.Layouts
-import "themes"
-import "components/topbar"
-import "components/chat"
+import themes
+import topbar
+import chat
 
 Window {
     id: mainWindow
@@ -17,7 +17,27 @@ Window {
     title: "Dumb Shell"
 
     Component.onCompleted: {
-        Theme.isDark = snapshotFacade.loadTheme()
+        Theme.isDark = settingsFacade.isDark
+        Theme.fontScale = settingsFacade.fontScale
+        Theme.fontFamily = settingsFacade.fontFamily
+        Theme.applyAccentPreset(settingsFacade.accentPreset)
+        localization.setLocale(settingsFacade.language)
+        settingsFacade.accentPresetChanged.connect(function(preset) {
+            Theme.applyAccentPreset(preset)
+        })
+        settingsFacade.isDarkChanged.connect(function() {
+            Theme.isDark = settingsFacade.isDark
+            Theme.applyAccentPreset(settingsFacade.accentPreset)
+        })
+        settingsFacade.fontScaleChanged.connect(function() {
+            Theme.fontScale = settingsFacade.fontScale
+        })
+        settingsFacade.fontFamilyChanged.connect(function() {
+            Theme.fontFamily = settingsFacade.fontFamily
+        })
+        settingsFacade.languageChanged.connect(function(lang) {
+            localization.setLocale(lang)
+        })
     }
 
     property string outputText: ""

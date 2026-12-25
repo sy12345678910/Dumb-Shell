@@ -2,9 +2,9 @@ from typing import Any
 
 from PySide6.QtCore import QByteArray, QObject
 
-from chat.base_list_model import BaseListModel
-from chat.facade import ChatStorageFacade
-from schemas.chat import ChatSessionSchema
+from dumb_db.client import DumbDbClient
+from dumb_ui.chat.base_list_model import BaseListModel
+from shared.chat_schemas import ChatSessionSchema
 
 
 class SessionsListModel(BaseListModel[ChatSessionSchema]):
@@ -42,19 +42,19 @@ class ChatSessionService:
         self.selected_session_title = ""
         self.sessions_count = 0
 
-    async def list_sessions(self, storage: ChatStorageFacade) -> list[ChatSessionSchema]:
+    async def list_sessions(self, storage: DumbDbClient) -> list[ChatSessionSchema]:
         return await storage.list_chats()
 
     async def get_session(
         self,
-        storage: ChatStorageFacade,
+        storage: DumbDbClient,
         session_id: str,
     ) -> ChatSessionSchema | None:
         return await storage.get_chat(session_id)
 
     async def create_session(
         self,
-        storage: ChatStorageFacade,
+        storage: DumbDbClient,
         title: str,
     ) -> tuple[str, str]:
         session_id = await storage.create_chat(title=title)
@@ -62,7 +62,7 @@ class ChatSessionService:
 
     async def delete_session(
         self,
-        storage: ChatStorageFacade,
+        storage: DumbDbClient,
         session_id: str,
     ) -> tuple[bool, list[ChatSessionSchema]]:
         deleted = await storage.delete_chat(session_id)

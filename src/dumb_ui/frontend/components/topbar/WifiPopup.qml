@@ -2,9 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
-import "../../themes"
-import "."
-import "../ui_components"
+import themes
+import ui_components
 
 ShellPopup {
     id: root
@@ -38,7 +37,7 @@ ShellPopup {
         DumbLabel {
             visible: !sysFacade.wifiEnabled
             Layout.fillWidth: true; padding: 12
-            text: "Wi-Fi вимкнено"; color: Theme.textSecondary; horizontalAlignment: Text.AlignHCenter
+            text: qsTr("Wi-Fi вимкнено"); color: Theme.textSecondary; horizontalAlignment: Text.AlignHCenter
         }
 
         ListView {
@@ -61,7 +60,7 @@ ShellPopup {
             visible: sysFacade.wifiEnabled && sysFacade.wifiSsid !== ""
             Layout.fillWidth: true
             implicitHeight: 30
-            text: "Відключити (" + sysFacade.wifiSsid + ")"
+            text: qsTr("Відключити (%1)").arg(sysFacade.wifiSsid)
             onClicked: sysFacade.disconnect_from_wifi(sysFacade.wifiSsid)
         }
     }

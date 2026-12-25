@@ -1,71 +1,112 @@
 import asyncio
 import json
-from pathlib import Path
+from contextlib import asynccontextmanager
 
 import pytest
-from aifunckit.events import ProgressEvent, ProgressStatus
+from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 
 from dumb_core.engine import DumbCoreEngine
 from shared.ipc_schemas import ApprovalRequestPayload, ProgressPayload, PromptRequest
 
 
-class _FakeAIEngine:
-    instances_created = 0
+class _FakeRunResult:
+    def __init__(
+        self,
+        output: str,
+        messages: list | None = None,
+        chunks: list[str] | None = None,
+    ) -> None:
+        self.output = output
+        self._messages = messages or [ModelResponse(parts=[TextPart(content=output)])]
+        self._chunks = chunks if chunks is not None else ([output] if output else [])
 
-    def __init__(self, **_kwargs) -> None:
-        _FakeAIEngine.instances_created += 1
-        self._subscribers = []
-        self._approval_callback = _kwargs.get("approval_callback")
-        self.initialized = False
-        self.stopped_reason: str | None = None
+    async def stream_text(self, *, delta: bool = False, debounce_by: float | None = 0.1):
+        for chunk in self._chunks:
+            yield chunk
 
-    def register_plugin(self, _plugin) -> None:
-        pass
+    async def get_output(self) -> str:
+        return self.output
 
-    async def initialize(self) -> None:
-        self.initialized = True
+    def all_messages(self) -> list:
+        return list(self._messages)
 
-    def subscribe_to_progress(self, subscriber):
-        self._subscribers.append(subscriber)
+    def new_messages(self) -> list:
+        return list(self._messages)
 
-        def unsubscribe() -> None:
-            if subscriber in self._subscribers:
-                self._subscribers.remove(subscriber)
 
-        return unsubscribe
+class _FakeAgent:
+    def __init__(self, model=None, **_kwargs) -> None:
+        self.model = model
+        self.run_error: Exception | None = None
 
-    async def run_engine(self, user_prompt: str):
-        event = ProgressEvent(
-            action_name="shell_exec",
-            status=ProgressStatus.RUNNING,
-            progress=0.5,
-            message="Виконання команди",
-        )
-        for sub in list(self._subscribers):
-            await sub(event)
+    @asynccontextmanager
+    async def run_stream(self, user_prompt: str, deps=None, message_history=None):
+        result = await self.run(user_prompt, deps=deps, message_history=message_history)
+        yield result
 
-        if self._approval_callback is not None:
-            approved = await self._approval_callback("shell_exec", {"cmd": "ls"})
+    async def run(self, user_prompt: str, deps=None, message_history=None):
+        if self.run_error is not None:
+            raise self.run_error
+
+        if deps is not None:
+            await deps.report("running", "Виконання команди")
+            approved = await deps.request_approval("shell_exec", {"cmd": "ls"})
             if not approved:
-                return [{"error": "Rejected by user"}]
+                return _FakeRunResult(
+                    "",
+                    [
+                        ModelRequest(
+                            parts=[
+                                ToolReturnPart(
+                                    tool_name="shell_exec",
+                                    content={"error": "Rejected by user"},
+                                    tool_call_id="rej-1",
+                                )
+                            ]
+                        )
+                    ],
+                )
 
-        return [
-            {"action_name": "shell_exec", "content": f"Готово: {user_prompt}"},
+        messages = [
+            ModelResponse(
+                parts=[
+                    ToolCallPart(tool_name="shell_exec", args={"cmd": "ls"}, tool_call_id="call-1"),
+                    TextPart(content=f"Готово: {user_prompt}"),
+                ]
+            ),
+            ModelRequest(
+                parts=[
+                    ToolReturnPart(tool_name="shell_exec", content="ok", tool_call_id="call-1")
+                ]
+            ),
         ]
+        return _FakeRunResult(
+            f"Готово: {user_prompt}",
+            messages,
+            chunks=["Готово: ", user_prompt],
+        )
 
-    def stop_engine(self, reason: str = "Stopped by user") -> None:
-        self.stopped_reason = reason
+
+@pytest.fixture
+def fake_agent(monkeypatch):
+    created: list[_FakeAgent] = []
+
+    def factory(*args, **kwargs):
+        agent = _FakeAgent(*args, **kwargs)
+        created.append(agent)
+        return agent
+
+    monkeypatch.setattr("dumb_core.agent_factory.Agent", factory)
+    return created
 
 
 @pytest.mark.asyncio
-async def test_dumb_core_engine_streams_progress_and_parses_results(monkeypatch) -> None:
-    monkeypatch.setattr("dumb_core.engine.AIEngine", _FakeAIEngine)
-
-    progress_events: list[ProgressPayload] = []
+async def test_dumb_core_engine_streams_progress_and_parses_results(fake_agent) -> None:
+    progress_events_log: list[ProgressPayload] = []
     approvals: list[ApprovalRequestPayload] = []
 
     async def on_progress(payload: ProgressPayload) -> None:
-        progress_events.append(payload)
+        progress_events_log.append(payload)
 
     async def on_approval(payload: ApprovalRequestPayload) -> bool:
         approvals.append(payload)
@@ -79,52 +120,56 @@ async def test_dumb_core_engine_streams_progress_and_parses_results(monkeypatch)
         provider="ollama",
     )
 
-    response = await adapter.run(request, on_progress=on_progress, on_approval=on_approval)
+    chunks: list[tuple[str, str]] = []
+
+    async def on_stream_chunk(session_id: str, delta: str) -> None:
+        chunks.append((session_id, delta))
+
+    response = await adapter.run(
+        request,
+        on_progress=on_progress,
+        on_approval=on_approval,
+        on_stream_chunk=on_stream_chunk,
+    )
+    assert chunks == [("sess-42", "Готово: "), ("sess-42", "Перевір файли")]
 
     assert response.session_id == "sess-42"
-    assert response.content == "Готово: Перевір файли"
+    assert "Готово: Перевір файли" in response.content
     assert response.error is None
     assert json.loads(response.action_json)[0]["action_name"] == "shell_exec"
 
-    stages = [p.stage for p in progress_events]
+    stages = [p.stage for p in progress_events_log]
     assert stages == ["started", "running", "completed"]
-    assert "Виконання команди" in progress_events[1].message
+    assert "Виконання команди" in progress_events_log[1].message
 
     assert len(approvals) == 1
+    assert approvals[0].session_id == "sess-42"
     assert approvals[0].action_name == "shell_exec"
     assert json.loads(approvals[0].args_json) == {"cmd": "ls"}
 
 
 @pytest.mark.asyncio
-async def test_initialize_expands_database_path_and_creates_parent(monkeypatch, tmp_path) -> None:
-    monkeypatch.setenv("HOME", str(tmp_path))
-    created_paths: list[Path | str] = []
-
-    class _CapturingAIEngine(_FakeAIEngine):
-        def __init__(self, **kwargs) -> None:
-            created_paths.append(kwargs["db_path"])
-            super().__init__(**kwargs)
-
-    monkeypatch.setattr("dumb_core.engine.AIEngine", _CapturingAIEngine)
-
+async def test_initialize_rebuilds_agent_on_model_change(fake_agent) -> None:
     adapter = DumbCoreEngine()
-    await adapter.initialize()
 
-    expected_path = tmp_path / ".local/share/dumb_shell/aifunckit_runtime.db"
-    assert created_paths == [expected_path]
-    assert expected_path.parent.is_dir()
+    async def approve(_payload: ApprovalRequestPayload) -> bool:
+        return True
+
+    req1 = PromptRequest(session_id="s1", text="one", model_name="m1", provider="ollama")
+    req2 = PromptRequest(session_id="s2", text="two", model_name="m2", provider="ollama")
+    req3 = PromptRequest(session_id="s3", text="three", model_name="m2", provider="ollama")
+
+    await adapter.run(req1, on_approval=approve)
+    await adapter.run(req2, on_approval=approve)
+    await adapter.run(req3, on_approval=approve)
+
+    assert len(fake_agent) == 2
 
 
 @pytest.mark.asyncio
-async def test_dumb_core_engine_handles_exception(monkeypatch) -> None:
-    class _FailingAIEngine(_FakeAIEngine):
-        async def run_engine(self, _user_prompt: str):
-            raise RuntimeError("Model offline")
-
-    monkeypatch.setattr("dumb_core.engine.AIEngine", _FailingAIEngine)
-
-    progress_events: list[ProgressPayload] = []
-    adapter = DumbCoreEngine(on_progress=progress_events.append)
+async def test_dumb_core_engine_handles_exception(fake_agent) -> None:
+    progress_events_log: list[ProgressPayload] = []
+    adapter = DumbCoreEngine(on_progress=progress_events_log.append)
     request = PromptRequest(
         session_id="sess-err",
         text="Привіт",
@@ -132,19 +177,25 @@ async def test_dumb_core_engine_handles_exception(monkeypatch) -> None:
         provider="ollama",
     )
 
+    original_initialize = adapter.initialize
+
+    async def failing_initialize(model_name=None, provider=None, temperature=None):
+        await original_initialize(model_name, provider, temperature)
+        assert adapter._factory.agent is not None
+        adapter._factory.agent.run_error = RuntimeError("Model offline")
+
+    adapter.initialize = failing_initialize  # type: ignore[method-assign]
+
     response = await adapter.run(request)
 
     assert response.session_id == "sess-err"
     assert response.content == ""
     assert response.error == "Model offline"
-    assert [p.stage for p in progress_events] == ["started", "failed"]
+    assert [p.stage for p in progress_events_log] == ["started", "failed"]
 
 
 @pytest.mark.asyncio
-async def test_dumb_core_engine_reuses_single_engine_and_isolates_approvals(monkeypatch) -> None:
-    _FakeAIEngine.instances_created = 0
-    monkeypatch.setattr("dumb_core.engine.AIEngine", _FakeAIEngine)
-
+async def test_dumb_core_engine_reuses_single_agent_and_isolates_approvals(fake_agent) -> None:
     adapter = DumbCoreEngine()
 
     async def approve(_payload: ApprovalRequestPayload) -> bool:
@@ -156,14 +207,14 @@ async def test_dumb_core_engine_reuses_single_engine_and_isolates_approvals(monk
         return False
 
     req1 = PromptRequest(session_id="s1", text="one", model_name="m1", provider="ollama")
-    req2 = PromptRequest(session_id="s2", text="two", model_name="m2", provider="ollama")
+    req2 = PromptRequest(session_id="s2", text="two", model_name="m1", provider="ollama")
 
     res1, res2 = await asyncio.gather(
         adapter.run(req1, on_approval=approve),
         adapter.run(req2, on_approval=reject),
     )
 
-    assert _FakeAIEngine.instances_created == 1
-    assert res1.content == "Готово: one"
+    assert len(fake_agent) == 1
+    assert "Готово: one" in res1.content
     assert res1.error is None
     assert res2.error == "Rejected by user"

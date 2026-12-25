@@ -1,5 +1,7 @@
 from abc import ABCMeta, abstractmethod
+
 from PySide6.QtCore import QObject, Signal
+
 
 class QABCMeta(type(QObject), ABCMeta):
     pass

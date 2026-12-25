@@ -1,4 +1,5 @@
 import asyncio
+import json
 from typing import Annotated
 
 from dbus_fast.aio import MessageBus
@@ -6,17 +7,20 @@ from dbus_fast.annotations import DBusSignature
 from dbus_fast.service import ServiceInterface, method, signal
 from pydantic import ValidationError
 
+from dumb_core.agent_factory import ApprovalResult
 from dumb_core.engine import DumbCoreEngine
+from shared.dbus_service_names import DBUS_INTERFACE_NAME, DBUS_OBJECT_PATH, DBUS_SERVICE_NAME
 from shared.ipc_schemas import (
     ApprovalRequestPayload,
     ProgressPayload,
     PromptRequest,
     PromptResponse,
 )
-from shared.dbus_service_names import DBUS_INTERFACE_NAME, DBUS_OBJECT_PATH, DBUS_SERVICE_NAME
 
 DBusStr = Annotated[str, DBusSignature("s")]
 DBusBool = Annotated[bool, DBusSignature("b")]
+
+APPROVAL_TIMEOUT_SECONDS = 30.0
 
 class CoreDBusInterface(ServiceInterface):
     """D-Bus facade connecting UI IPC calls to DumbCoreEngine."""
@@ -24,7 +28,7 @@ class CoreDBusInterface(ServiceInterface):
     def __init__(self, engine: DumbCoreEngine | None = None) -> None:
         super().__init__(DBUS_INTERFACE_NAME)
         self._engine = engine or DumbCoreEngine()
-        self._pending_approvals: dict[str, asyncio.Future[bool]] = {}
+        self._pending_approvals: dict[str, asyncio.Future[ApprovalResult]] = {}
     
     @method()
     def Ping(self) -> DBusStr:
@@ -45,6 +49,7 @@ class CoreDBusInterface(ServiceInterface):
             request,
             on_progress=self.emit_progress,
             on_approval=self.request_approval,
+            on_stream_chunk=self.emit_stream_chunk,
         )
         return response.model_dump_json()
 
@@ -54,11 +59,20 @@ class CoreDBusInterface(ServiceInterface):
         return True
 
     @method()
-    def ResolveApproval(self, action_id: DBusStr, approved: DBusBool) -> DBusBool:
+    async def ListModels(self) -> DBusStr:
+        models = await self._engine.list_models()
+        return json.dumps(models, ensure_ascii=False)
+
+    @method()
+    def ResolveApproval(
+        self, action_id: DBusStr, approved: DBusBool, response: DBusStr = ""
+    ) -> DBusBool:
         future = self._pending_approvals.pop(action_id, None)
         if future is None or future.done():
             return False
-        future.set_result(approved)
+        future.set_result(
+            ApprovalResult(approved=approved, user_input=response if approved else "")
+        )
         return True
 
     @signal()
@@ -69,16 +83,27 @@ class CoreDBusInterface(ServiceInterface):
     def ApprovalRequested(self, payload_json: DBusStr) -> DBusStr:
         return payload_json
 
+    @signal()
+    def StreamChunk(
+        self, session_id: DBusStr, delta: DBusStr
+    ) -> Annotated[tuple[str, str], DBusSignature("ss")]:
+        return (session_id, delta)
+
     def emit_progress(self, payload: ProgressPayload) -> None:
         self.Progress(payload.model_dump_json())
 
-    async def request_approval(self, payload: ApprovalRequestPayload) -> bool:
+    def emit_stream_chunk(self, session_id: str, delta: str) -> None:
+        self.StreamChunk(session_id, delta)
+
+    async def request_approval(self, payload: ApprovalRequestPayload) -> ApprovalResult:
         loop = asyncio.get_running_loop()
-        future: asyncio.Future[bool] = loop.create_future()
+        future: asyncio.Future[ApprovalResult] = loop.create_future()
         self._pending_approvals[payload.action_id] = future
         self.ApprovalRequested(payload.model_dump_json())
         try:
-            return await future
+            return await asyncio.wait_for(future, timeout=APPROVAL_TIMEOUT_SECONDS)
+        except TimeoutError:
+            return ApprovalResult(approved=False, timed_out=True)
         finally:
             self._pending_approvals.pop(payload.action_id, None)
 

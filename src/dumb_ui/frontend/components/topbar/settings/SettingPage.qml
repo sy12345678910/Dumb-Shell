@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../ui_components"
+import themes
+import ui_components
 
 ColumnLayout {
     id: root
@@ -12,7 +13,7 @@ ColumnLayout {
     DumbText {
         text: root.title
         isHeader: true
-        font.pixelSize: 16
+        font.pixelSize: Theme.scaledFont(16)
     }
 
     ColumnLayout {

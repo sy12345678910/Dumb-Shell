@@ -4,14 +4,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 RowLayout {
     id: root
 
     property alias text: inputField.text
-    property string placeholderText: "Введіть повідомлення або команду..."
+    property string placeholderText: qsTr("Введіть повідомлення або команду...")
     property bool isRunning: false
     readonly property bool inputFocused: inputField.activeFocus
 
@@ -39,7 +39,8 @@ RowLayout {
         color: Theme.textPrimary
         selectionColor: Theme.accent
         selectedTextColor: Theme.bg
-        font.pixelSize: 14
+        font.pixelSize: Theme.scaledFont(14)
+        font.family: Theme.resolvedFontFamily
         verticalAlignment: TextInput.AlignVCenter
         leftPadding: 6
         rightPadding: 6

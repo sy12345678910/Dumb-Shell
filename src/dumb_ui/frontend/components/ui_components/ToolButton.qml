@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
-import "../../themes"
+import themes
 
 ToolButton {
     id: control
@@ -9,7 +9,8 @@ ToolButton {
     property int iconSize: 16
     property bool colorizeIcon: true
 
-    implicitWidth: Math.max(32, contentItem.implicitWidth + (text.length > 0 ? 16 : 0))
+    padding: 0
+    implicitWidth: Math.max(32, contentRow.implicitWidth + (text.length > 0 ? 16 : 0))
     implicitHeight: 32
     hoverEnabled: true
 
@@ -22,48 +23,50 @@ ToolButton {
             return "transparent"
         }
 
-        Behavior on color { ColorAnimation { duration: 100 } }
+        Behavior on color {
+            ColorAnimation { duration: 100 }
+        }
     }
 
-    contentItem: Row {
-        spacing: control.text.length > 0 && control.iconPath.length > 0 ? 6 : 0
-        anchors.centerIn: parent
+    contentItem: Item {
+        Row {
+            id: contentRow
+            anchors.centerIn: parent
+            spacing: control.text.length > 0 && control.iconPath.length > 0 ? 6 : 0
 
-        Item {
-            visible: control.iconPath.length > 0
-            width: control.iconSize
-            height: control.iconSize
-            anchors.verticalCenter: parent.verticalCenter
+            Item {
+                visible: control.iconPath.length > 0
+                width: control.iconSize
+                height: control.iconSize
+                anchors.verticalCenter: parent.verticalCenter
 
-            Image {
-                id: iconImg
-                anchors.fill: parent
-                source: control.iconPath
-                sourceSize: Qt.size(control.iconSize, control.iconSize)
-                visible: !control.colorizeIcon
+                Image {
+                    id: iconImg
+                    anchors.fill: parent
+                    source: control.iconPath
+                    sourceSize: Qt.size(control.iconSize, control.iconSize)
+                    visible: !control.colorizeIcon
+                }
+
+                MultiEffect {
+                    anchors.fill: iconImg
+                    source: iconImg
+                    visible: control.colorizeIcon
+                    colorization: 1.0
+                    colorizationColor: control.checked ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textPrimary
+                }
             }
 
-            MultiEffect {
-                anchors.fill: iconImg
-                source: iconImg
-                visible: control.colorizeIcon
-                colorization: 1.0
-                colorizationColor: control.checked
-                                   ? (Theme.isDark ? "#0D1117" : "#FFFFFF")
-                                   : Theme.textPrimary
+            Text {
+                visible: control.text.length > 0
+                text: control.text
+                font.pixelSize: Theme.scaledFont(12)
+                font.family: Theme.resolvedFontFamily
+                font.bold: control.checked
+                color: control.checked ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textPrimary
+                anchors.verticalCenter: parent.verticalCenter
+                elide: Text.ElideRight
             }
-        }
-
-        Text {
-            visible: control.text.length > 0
-            text: control.text
-            font.pixelSize: 12
-            font.bold: control.checked
-            color: control.checked
-                   ? (Theme.isDark ? "#0D1117" : "#FFFFFF")
-                   : Theme.textPrimary
-            anchors.verticalCenter: parent.verticalCenter
-            elide: Text.ElideRight
         }
     }
 }

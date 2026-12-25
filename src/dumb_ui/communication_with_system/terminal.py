@@ -2,6 +2,7 @@ import os
 import shutil
 import subprocess
 
+
 def start_terminal(cwd):
     terminals = [
         "x-terminal-emulator",

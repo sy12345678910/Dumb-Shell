@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 ShellPopup {
     id: root
@@ -37,7 +37,7 @@ ShellPopup {
             DumbLabel {
                 text: root.title
                 color: Theme.textPrimary
-                font.pixelSize: 13
+                font.pixelSize: Theme.scaledFont(13)
                 font.bold: true
                 Layout.fillWidth: true
             }
@@ -45,7 +45,7 @@ ShellPopup {
             DumbLabel {
                 text: Math.round(slider.value) + "%"
                 color: Theme.textSecondary
-                font.pixelSize: 12
+                font.pixelSize: Theme.scaledFont(12)
                 font.bold: true
             }
         }

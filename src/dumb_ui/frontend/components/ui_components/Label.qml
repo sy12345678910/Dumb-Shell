@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import "../../themes"
+import themes
 
 Label {
     id: control
@@ -8,7 +8,8 @@ Label {
     property bool isAccent: false
     property bool isMuted: false
 
-    font.pixelSize: isBadge ? 11 : 12
+    font.pixelSize: Theme.scaledFont(isBadge ? 11 : 12)
+    font.family: Theme.resolvedFontFamily
     font.bold: isBadge || isAccent
     verticalAlignment: Text.AlignVCenter
     horizontalAlignment: isBadge ? Text.AlignHCenter : Text.AlignLeft

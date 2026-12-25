@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 Item {
     id: root
@@ -34,7 +34,7 @@ Item {
                 visible: root.messageRole !== "user"
                 text: root.modelName
                 color: Theme.textSecondary
-                font.pixelSize: 10
+                font.pixelSize: Theme.scaledFont(10)
             }
 
             Rectangle {
@@ -49,7 +49,7 @@ Item {
                     width: Math.min(root.width * 0.75 - 24, 520)
                     text: root.content
                     color: root.messageRole === "user" ? Theme.bg : Theme.textPrimary
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.scaledFont(13)
                     wrapMode: Text.Wrap
                 }
             }

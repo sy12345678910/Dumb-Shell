@@ -1,12 +1,19 @@
 from PySide6.QtCore import QObject, QTimer, Signal
-from communication_with_system.data_from_system import GetDataFromSystem
-from communication_with_system.wifi.wifi_scanner import WifiScanner
-from communication_with_system.wifi.wifi_action_runner import WifiActionRunner
-from communication_with_system.wifi.wifi_monitor import WifiMonitor
-from communication_with_system.wifi.wifi_methods import query_radio_enabled
+
+from dumb_ui.communication_with_system.blocking import run_blocking
+from dumb_ui.communication_with_system.data_from_system import GetDataFromSystem
+from dumb_ui.communication_with_system.wifi.wifi_action_runner import WifiActionRunner
+from dumb_ui.communication_with_system.wifi.wifi_methods import query_radio_enabled
+from dumb_ui.communication_with_system.wifi.wifi_monitor import WifiMonitor
+from dumb_ui.communication_with_system.wifi.wifi_scanner import WifiScanner
+
 
 class GetWifi(GetDataFromSystem):
-    """Coordinates Wi-Fi monitoring, scanning, and actions for the QML facade."""
+    """Coordinates Wi-Fi monitoring, scanning, and actions for the QML facade.
+
+    The `nmcli radio wifi` query runs off the UI thread; the radio state is
+    optimistic until the first poll completes.
+    """
 
     networksUpdated = Signal()
     radioChanged = Signal()
@@ -16,7 +23,7 @@ class GetWifi(GetDataFromSystem):
         self._networks: list[dict] = []
         self._signal_strength: int = 0
         self._active_ssid: str = ""
-        self._wifi_enabled: bool = query_radio_enabled()
+        self._wifi_enabled: bool = True
 
         self._radio_wakeup_timer = QTimer(self)
         self._radio_wakeup_timer.setSingleShot(True)
@@ -42,7 +49,14 @@ class GetWifi(GetDataFromSystem):
         self.networksUpdated.emit()
 
     def refresh(self, rescan: bool = False) -> None:
-        enabled = query_radio_enabled()
+        run_blocking(
+            query_radio_enabled,
+            on_success=lambda enabled: self._apply_radio_state(enabled, rescan),
+            on_error=lambda _err: None,
+            parent=self,
+        )
+
+    def _apply_radio_state(self, enabled: bool, rescan: bool) -> None:
         if enabled != self._wifi_enabled:
             self._wifi_enabled = enabled
             self.radioChanged.emit()
@@ -61,11 +75,6 @@ class GetWifi(GetDataFromSystem):
         self.networksUpdated.emit()
 
     def _on_action_completed(self, action_name: str, _ok: bool) -> None:
-        enabled = query_radio_enabled()
-        if enabled != self._wifi_enabled:
-            self._wifi_enabled = enabled
-            self.radioChanged.emit()
-
         if action_name == "radio_on" and self._wifi_enabled:
             self._radio_wakeup_timer.start()
         self.refresh(rescan=False)

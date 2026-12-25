@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 DumbToolButton {
     id: control
@@ -46,7 +46,7 @@ DumbToolButton {
                 visible: control.labelText !== ""
                 text: control.labelText
                 color: Theme.textPrimary
-                font.pixelSize: 12
+                font.pixelSize: Theme.scaledFont(12)
                 font.bold: true
                 Layout.alignment: Qt.AlignVCenter
             }

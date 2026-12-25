@@ -3,8 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 Item {
     id: root
@@ -13,9 +13,12 @@ Item {
     required property string content
     required property string modelName
 
-    implicitHeight: bubble.height + 12
+    readonly property real maxBubbleWidth: Math.max(48, Math.min(width * 0.75, 520))
+
+    implicitHeight: messageRow.implicitHeight
 
     RowLayout {
+        id: messageRow
         width: parent.width
         spacing: 8
 
@@ -24,30 +27,40 @@ Item {
         ColumnLayout {
             id: bubble
 
-            Layout.preferredWidth: 520
-            Layout.maximumWidth: 520
+            Layout.preferredWidth: Math.min(
+                root.maxBubbleWidth,
+                Math.max(48, messageText.implicitWidth + 24)
+            )
+            Layout.maximumWidth: root.maxBubbleWidth
+            Layout.bottomMargin: 8
             spacing: 4
 
-            DumbLabel {
+            DumbMarkdownText {
                 visible: root.messageRole !== "user"
                 text: root.modelName
                 color: Theme.textSecondary
-                font.pixelSize: 10
+                font.pixelSize: Theme.scaledFont(10)
             }
 
-            DumbTextArea {
+            Rectangle {
                 Layout.fillWidth: true
+                radius: 10
+                color: root.messageRole === "user" ? Theme.accent : Theme.surfaceHover
+                height: Math.min(320, Math.max(48, messageText.implicitHeight + 24))
+                clip: true
 
-                readOnly: true
-                text: root.content
-                font.pixelSize: 13
-                padding: 12
+                ScrollView {
+                    id: bubbleScroll
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    clip: true
 
-                implicitHeight: Math.max(72, contentHeight + topPadding + bottomPadding)
-
-                background: Rectangle {
-                    radius: 10
-                    color: root.messageRole === "user" ? Theme.accent : Theme.surfaceHover
+                    DumbMarkdownText {
+                        id: messageText
+                        width: Math.min(implicitWidth, Math.max(1, root.maxBubbleWidth - 24))
+                        text: root.content
+                        color: root.messageRole === "user" ? Theme.bg : Theme.textPrimary
+                    }
                 }
             }
         }

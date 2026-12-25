@@ -3,22 +3,21 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../themes"
-import "."
-import "../ui_components"
+import themes
+import ui_components
 
 Rectangle {
     id: root
 
     property alias text: promptInput.text
-    property string placeholderText: "Введіть повідомлення або команду..."
+    property string placeholderText: qsTr("Введіть повідомлення або команду...")
     property alias firstOptions: comboOne.model
-    property alias secondOptions: comboTwo.model
+    // property alias secondOptions: comboTwo.model
     readonly property string firstValue: comboOne.currentText
-    readonly property string secondValue: comboTwo.currentText
+    // readonly property string secondValue: comboTwo.currentText
     property bool isRunning: false
 
-    signal submitted(string message, string option1, string option2)
+    signal submitted(string message, string option1)
     signal stopped()
 
     function submit() {
@@ -29,7 +28,7 @@ Rectangle {
         if (trimmed.length === 0)
             return false
 
-        root.submitted(trimmed, comboOne.currentText, comboTwo.currentText)
+        root.submitted(trimmed, comboOne.currentText)
         promptInput.clear()
         return true
     }
@@ -41,6 +40,30 @@ Rectangle {
         root.stopped()
         promptInput.focusInput()
         return true
+    }
+
+    function syncModels() {
+        modelsList.clear()
+        const models = coreFacade.availableModels
+        for (let i = 0; i < models.length; ++i)
+            modelsList.append({ "modelName": models[i] })
+    }
+
+    Component.onCompleted: {
+        coreFacade.refreshModels()
+        root.syncModels()
+    }
+
+    Connections {
+        target: coreFacade
+
+        function onModelsChanged() {
+            root.syncModels()
+        }
+    }
+
+    ListModel {
+        id: modelsList
     }
 
     implicitHeight: contentCol.implicitHeight + 20
@@ -78,23 +101,10 @@ Rectangle {
             Layout.fillWidth: true
             spacing: 8
 
-            // StyledComboBox {
-            //     id: comboOne
-            //     model: ["Модель 1", "Модель 2", "Модель 3"]
-            // }
-
-            // StyledComboBox {
-            //     id: comboTwo
-            //     model: ["Режим: Чат", "Режим: Shell", "Режим: Пошук"]
-            // }
             DumbComboBox {
                 id: comboOne
-                model: ["Модель 1", "Модель 2", "Модель 3"]
-            }
-
-            DumbComboBox {
-                id: comboTwo
-                model: ["Режим: Чат", "Режим: Shell", "Режим: Пошук"]
+                model: modelsList
+                textRole: "modelName"
             }
 
             Item {

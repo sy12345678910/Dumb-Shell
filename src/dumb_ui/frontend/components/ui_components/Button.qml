@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import "../../themes"
+import themes
 
 Button {
     id: control
@@ -28,7 +28,8 @@ Button {
 
     contentItem: Text {
         text: control.text
-        font.pixelSize: 12
+        font.pixelSize: Theme.scaledFont(12)
+        font.family: Theme.resolvedFontFamily
         font.bold: control.isPrimary
         color: control.isPrimary ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textPrimary
         horizontalAlignment: Text.AlignHCenter

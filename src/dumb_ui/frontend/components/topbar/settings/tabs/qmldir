@@ -1,2 +1,5 @@
 GeneralTab 1.0 GeneralTab.qml
 AppearanceTab 1.0 AppearanceTab.qml
+AITab 1.0 AITab.qml
+InterfaceTab 1.0 InterfaceTab.qml
+SystemTab 1.0 SystemTab.qml

@@ -1,3 +1,4 @@
 SettingRow 1.0 SettingRow.qml
 SettingPage 1.0 SettingPage.qml
 LeftBar 1.0 LeftBar.qml
+DynamicSettingsTab 1.0 DynamicSettingsTab.qml

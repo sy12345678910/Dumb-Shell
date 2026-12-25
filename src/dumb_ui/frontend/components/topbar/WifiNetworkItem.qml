@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 Rectangle {
     id: item
@@ -33,16 +33,16 @@ Rectangle {
             DumbLabel {
                 text: item.network.signal + "%"
                 color: item.network.active ? Theme.accent : Theme.textSecondary
-                font.pixelSize: 11; font.bold: true
+                font.pixelSize: Theme.scaledFont(11); font.bold: true
                 Layout.preferredWidth: 32
             }
             DumbLabel {
                 text: item.network.ssid
                 color: item.network.active ? Theme.accent : Theme.textPrimary
-                font.pixelSize: 12; font.bold: item.network.active
+                font.pixelSize: Theme.scaledFont(12); font.bold: item.network.active
                 elide: DumbText.ElideRight; Layout.fillWidth: true
             }
-            DumbLabel { visible: item.network.secure && !item.network.active; text: "🔒"; font.pixelSize: 11 }
+            DumbLabel { visible: item.network.secure && !item.network.active; text: "🔒"; font.pixelSize: Theme.scaledFont(11) }
             ToolButton {
                 visible: item.network.active
                 text: "✕"; implicitWidth: 22; implicitHeight: 22
@@ -58,11 +58,11 @@ Rectangle {
             DumbTextField {
                 id: pwd
                 Layout.fillWidth: true; implicitHeight: 28
-                placeholderText: "Пароль..."; echoMode: TextInput.Password
+                placeholderText: qsTr("Пароль..."); echoMode: TextInput.Password
                 onAccepted: { item.connectClicked(item.network.ssid, text); text = "" }
             }
             DumbButton {
-                text: "ОК"; implicitWidth: 40; implicitHeight: 28
+                text: qsTr("ОК"); implicitWidth: 40; implicitHeight: 28
                 onClicked: { item.connectClicked(item.network.ssid, pwd.text); pwd.text = "" }
             }
         }

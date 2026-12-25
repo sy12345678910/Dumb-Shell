@@ -1,40 +1,114 @@
-# here's main rules for project
+# Project Rules & Architecture Guide (`dumb_shell`)
 
-## dirs
-frontend: here's all QML code and ui. You can't make some backend.
-facades_for_qml: here's all facades. For every module here's file. All communication with frontend is here. Also, modules here is dumb and don't know about logic.
-chat: here's all logic for chat's: repositories, connections, etc. Here's one facade for communication. You can't bypass it. 
-snapshots: here's all contract with `~/.config/dumb_shell/snapshot.json`. Also, here save state of system. `BaseSnapshot is loading, but child classes collect data for snapshots.
-schemas: here's all schemas.
+## 1. Repository Layout
 
-## 1. Core Philosophy & Process Separation
-- **`dumb-shell` (UI Process):** Lightweight `PySide6 + QML` desktop overlay/shell. NEVER import `aifunckit`, `numpy`, `onnxruntime`, or heavy ML libraries inside the UI process.
-- **`dumb-core` (Background Daemon):** Separate process hosting `AIFuncKit` and plugins. Communicates with the UI strictly via **D-Bus** (`org.dumbshell.Core`).
-- **Plugins:** Pure Python modules inside `dumb-core`. NEVER import `PySide6` or Qt inside plugins.
+```text
+src/
+├── dumb_ui/                    # PySide6 + QML desktop overlay process (`dumb-ui`)
+│   ├── ui_endpoint.py          # App entrypoint, Localization (QTranslator), QML context wiring
+│   ├── async_runner.py         # AsyncOperationRunner (QThreadPool + asyncio.run + DumbDbClient)
+│   ├── api_client/             # QtDBus client (DBusRequester, CoreDBusAdapter) for org.dumbshell.Core
+│   ├── chat/                   # UI-side ChatService, session/message services, QAbstractListModels
+│   ├── settings/               # SettingsService + commands (GetSchemaFieldsCommand, SetSettingValueCommand)
+│   ├── communication_with_system/  # Event-driven hardware/OS drivers (audio, brightness, wifi/, power, terminal)
+│   ├── facades_for_qml/        # Thin QML-facing QObject facades (one module per domain)
+│   └── frontend/               # QML UI, Theme singleton, components/, icons/, i18n/ (*.ts / *.qm)
+├── dumb_core/                  # Background AI daemon process (`dumb-core`, no PySide6)
+│   ├── core_endpoint.py        # Daemon entrypoint, signal handlers, wires DumbDbClient into engine
+│   ├── api_get.py              # dbus-fast server (CoreDBusServer, CoreDBusInterface) on org.dumbshell.Core
+│   ├── engine.py               # DumbCoreEngine orchestrating streaming runs, locks, stop/resume, callbacks
+│   ├── engine_mapping.py       # Maps Pydantic AI tool calls/outputs to IPC payloads & secret masking
+│   ├── collecting_methods.py   # EngineDeps, ApprovalResult, AgentFactory, load_tools_from_dir, secret markers
+│   ├── agent_config.py         # AgentConfigStore reading ('agent', 'state') snapshot from dumb-db
+│   ├── long_term_memory.py     # LongTermMemory facade over dumb-db `memories` table
+│   ├── session_history.py      # In-memory SessionHistoryStore (last N messages per session)
+│   └── plugins/                # Pure-Python Pydantic AI tools loaded dynamically from `plugins/*.py`
+│       ├── plugins.py          # @system_tool decorator + disk, shell, sudo, CPU/RAM, process, systemd tools
+│       └── memory_tools.py     # remember_fact, recall_memories, forget_memory
+├── dumb_db/                    # Storage daemon process (`dumb-db`, no PySide6)
+│   ├── db_endpoint.py          # Daemon entrypoint
+│   ├── dbus_api.py             # dbus-fast server (DbServer, DbInterface) on org.dumbshell.Db
+│   ├── client.py               # Async dbus-fast DumbDbClient (sole client API for chat, memory, snapshots, settings)
+│   ├── chat_db/                # DatabaseConnection, repos (session, message, memory), ChatUnitOfWork, ChatStorageFacade
+│   └── snapshots/              # SnapshotRepository (Ui/Agent subclasses) + SnapshotStorageFacade
+└── shared/                     # Shared Pydantic schemas & D-Bus constants (no PySide6)
+    ├── dbus_service_names.py   # org.dumbshell.Core & org.dumbshell.Db names/paths/interfaces
+    ├── chat_schemas.py         # ChatSessionSchema, ChatMessageSchema
+    ├── memory_schemas.py       # MemoryEntrySchema
+    ├── ipc_schemas.py          # PromptRequest, ProgressPayload, ApprovalRequestPayload, PromptResponse, Chat*Request
+    ├── settings_schemas.py     # SettingsSchema (drives dynamic settings UI), SettingsMemento, ACCENT_PRESETS
+    └── snapshot_schemas.py     # Appearance/Hardware/AI/Shell/Theme/Agent schemas & SNAPSHOT_SCHEMAS registry
+```
 
-## 2. Backend & System Communication Rules
-- **No Polling:** Never use `QTimer` loops to poll hardware state. Always use event-driven mechanisms (`QProcess` with `pactl subscribe` / `nmcli monitor`, `QFileSystemWatcher` for `/sys/class/backlight`, or `QtDBus`).
-- **System Drivers Hierarchy:**
-  - Stateful sensors/controls (`GetAudio`, `GetBrightness`, `GetWifi`) inherit from `GetDataFromSystem` (using `QABCMeta`) and expose `valueChanged` signal.
-  - Stateless action executors (`PowerController`, `AppLauncher`) inherit directly from `QObject`.
-  - All system interactions are exposed to QML exclusively through `CommunicationWithSystemFacade`.
-  - Don't use `@staticmethod`.
-  - Don't make files, where you put everything. Use SRP principle.
+## 2. Process Separation & IPC Contracts
+
+- **`dumb-ui` (`dumb_ui.ui_endpoint:main`):** Lightweight `PySide6 + QML` desktop shell.
+  - Exposes QML context properties: `sysFacade`, `coreFacade`, `chatFacade`, `settingsFacade`, `snapshotFacade` (legacy theme overlap — prefer `settingsFacade`), and `localization`.
+  - Never import `pydantic-ai` or `aiosqlite` in `dumb_ui`.
+  - Keep `facades_for_qml/` thin: delegate state, formatting, and business logic to dedicated service modules (do not grow files like `core_facade.py` with inline state/pipeline classes).
+- **`dumb-core` (`dumb_core.core_endpoint:main`):** Separate daemon hosting `PydanticAI` and plugins.
+  - D-Bus interface: `org.dumbshell.Core` at `/org/dumbshell/Core`.
+  - Methods: `Ping`, `SendPrompt`, `Stop`, `ListModels`, `ResolveApproval`.
+  - Signals: `Progress`, `ApprovalRequested`, `StreamChunk(session_id, delta)`.
+  - Must not import `PySide6` (enforced via Ruff `TID251`).
+- **`dumb-db` (`dumb_db.db_endpoint:main`):** Single source of truth for persisted data.
+  - D-Bus interface: `org.dumbshell.Db` at `/org/dumbshell/Db`.
+  - Methods: `Ping`, `CreateChat`, `GetChat`, `ListChats`, `UpdateChat`, `AddMessage`, `GetMessages`, `DeleteChat`, `ChatExists`, `AddMemory`, `ListMemories`, `DeleteMemory`, `GetSnapshot`, `SaveSnapshot`, `DeleteSnapshot`, `SaveSettings`, `LoadSettings`.
+  - No other process may read or write `chat.db` or snapshot JSON files directly — always go through `DumbDbClient`.
+  - Must not import `PySide6`.
+- **`shared/`:** Cross-process contracts only. Must not import `PySide6`. (Note: `pyproject.toml` currently mentions `dumb_shared` in the `TID251` message; keep the rule enforced for `shared/`.)
 
 ## 3. Storage & Schemas
-- **Settings (`~/.config/dumb-shell/state.json`):** Managed via `Pydantic` nested models (`ShellSnapshotSchema`), saved with debounce (`QTimer`) and atomic write (`os.replace`).
-- **Chat History (`~/.local/share/dumb-shell/chat.db`):** Managed asynchronously via `aiosqlite` using `DatabaseConnection` + `ChatSessionRepository` + `MessageRepository` + `ChatUnitOfWork` + `ChatStorageFacade`.
-- **Single Messages Table:** NEVER create dynamic per-session tables (`chat_<hash>`). Use a single `messages` table with `FOREIGN KEY (session_id) REFERENCES chats(session_id) ON DELETE CASCADE`.
-- **Schemas:** Keep `ChatSessionSchema` and `ChatMessageSchema` strictly separated. Never leave dead/duplicate alias classes.
 
-## 4. QML & Frontend Rules
-- **Component Size:** Keep QML files small and modular (target < 80 lines per file). Extract list delegates (`*Item.qml`) and reusable primitives (`ShellPopup.qml`, `TopBarButton.qml`).
-- **Directives:** Always place `pragma Singleton` or `pragma ComponentBehavior: Bound` at the very top of `.qml` files, BEFORE any `import` statements.
-- **Styling:** Never hardcode colors. Always use properties and helper functions from the `Theme` singleton (`Theme.bg`, `Theme.surface`, `Theme.textPrimary`, `Theme.accent`, `Theme.icon(...)`).
+- **Chat & Memory DB (`$XDG_DATA_HOME/dumb_shell/chat.db`, default `~/.local/share/dumb_shell/chat.db`):**
+  - Managed asynchronously via `aiosqlite` in WAL mode with `PRAGMA foreign_keys = ON`.
+  - Tables: `chats`, `messages` (single table with `FOREIGN KEY (session_id) REFERENCES chats(session_id) ON DELETE CASCADE` — NEVER create per-session tables like `chat_<hash>`), and `memories`.
+  - Access pattern: `DatabaseConnection` + `ChatSessionRepository` / `MessageRepository` / `MemoryRepository` + `ChatUnitOfWork` + `ChatStorageFacade`.
+- **Snapshots (`$XDG_CONFIG_HOME/dumb_shell/snapshots/`, default `~/.config/dumb_shell/snapshots/`):**
+  - One JSON file per `(owner, name)` inside `ui/` or `agent/`, written atomically via temp file + `os.replace`, validated against `SNAPSHOT_SCHEMAS`.
+  - Active snapshot keys: `("ui", "theme")`, `("ui", "shell")`, `("ui", "settings")` (`SettingsSchema`), `("agent", "state")` (`AgentSnapshotSchema`).
+  - Note on settings sync: AI settings (`default_model`, `temperature`, `history_limit`) currently live in `("ui", "settings")`, while `AgentConfigStore` reads `("agent", "state")`. Keep this in mind when modifying settings or agent config; prefer converging on a single source of truth instead of adding new duplicated keys.
+- **Data Modeling (`Pydantic`):**
+  - Define strict `BaseModel` schemas with `model_config = ConfigDict(extra="forbid")`.
+  - Keep `ChatSessionSchema`, `ChatMessageSchema`, and `MemoryEntrySchema` separated; avoid dead/duplicate alias classes.
+  - Pass typed Pydantic models internally; serialize (`.model_dump()` / `.model_dump_json()`) only at process/storage/QML boundaries. Do not copy existing raw-`dict` patterns (e.g., Wi-Fi scan dicts, plugin return dicts, nested JSON strings like `action_json`/`actions_json`/`args_json`) into new code.
 
-## 5. Code Quality
-- Python 3.12–3.13, strict type annotations (`| None`, `list[...]`, `dict[...]`).
-- Do not leave unused variables, duplicate methods, or backward-compatibility stubs unless explicitly requested.
-## Data Modeling & Strict Typing (`Pydantic`)
-- **No Raw Dictionaries for Domain Data:** NEVER pass untyped `dict` or `dict[str, Any]` between services, drivers, repositories, or facades (e.g., Wi-Fi networks, audio state, chat items, IPC payloads). Always define strict `Pydantic` `BaseModel` schemas with `model_config = ConfigDict(extra="forbid")`.
-- **Serialize Only at Boundaries:** Keep data as `Pydantic` models throughout the entire Python backend. Convert to primitives (`.model_dump()` / `.model_dump_json()`) ONLY at the outermost boundary when passing data into QML properties, D-Bus signals, or SQLite/JSON storage.
+## 4. System Drivers & Async Rules
+
+- **No Polling Loops:** Never use periodic `QTimer` loops to poll hardware state. Use event-driven mechanisms (`QProcess` with `pactl subscribe` / `nmcli monitor`, `QFileSystemWatcher` for `/sys/class/backlight`, or D-Bus). Single-shot `QTimer` is allowed strictly for debouncing or post-action settling (as in `WifiMonitor` and `GetWifi`).
+- **Driver Hierarchy:**
+  - Stateful sensors/controls (`GetAudio`, `GetBrightness`, `GetWifi`) inherit from `GetDataFromSystem` (`QABCMeta`) and expose `valueChanged(int)`.
+  - Stateless action executors (`PowerController`) inherit from `QObject`.
+  - Always clean up long-lived child `QProcess` instances on `aboutToQuit` (as `BaseWifiProcess` does).
+  - Avoid blocking `subprocess.check_output` or `call_sync` with long timeouts on the Qt main thread in new code.
+- **Exposure:** Expose system interactions to QML exclusively via `CommunicationWithSystemFacade`.
+
+## 5. `dumb-core` Plugins & Security Rules
+
+- Every tool function must be decorated with `@system_tool()` (or `@system_tool(approval=True)` for destructive/privileged operations).
+- Never interpolate model/user-provided arguments into shell command strings (`sh -c` / `create_subprocess_shell`). Prefer `asyncio.create_subprocess_exec` with argument lists.
+- Never call an `@system_tool(approval=True)` tool from inside another tool (causes double approval prompts and bypass risk).
+- Always kill and reap timed-out subprocesses (`proc.kill(); await proc.wait()`).
+- Keep secret handling intact: use `SECRET_ARG_MARKERS` / `mask_secret_args`, inject `sudo` passwords exclusively via `stdin`, and never log/return secrets.
+- Guard recursive filesystem operations (`rglob`) with depth/result limits or path checks.
+- Do not put unrelated helpers or multiple domains into one giant module — follow SRP (split new tools into focused files under `plugins/`, and note `load_tools_from_dir` imports `*.py` by path so helper modules should start with `_` or live outside `plugins/`).
+
+## 6. QML & Frontend Rules
+
+- **Component Size:** Keep QML files small and modular (target < 80 lines). Extract delegates and reusable primitives into `components/ui_components/`.
+- **Directives:** Always place `pragma Singleton` or `pragma ComponentBehavior: Bound` at line 1, **before** any `import` statements.
+- **Styling:** Never hardcode hex colors outside `Theme.qml`. Use `Theme` tokens (`Theme.bg`, `Theme.surface`, `Theme.surfaceHover`, `Theme.border`, `Theme.textPrimary`, `Theme.textSecondary`, `Theme.accent`, `Theme.accentHover`, `Theme.icon(...)`). Do not reference icons missing from `src/dumb_ui/frontend/icons/`.
+- **Localization:** Wrap user-visible strings in `qsTr(...)` / `qsTranslate(...)` and keep `src/dumb_ui/frontend/i18n/{en,de,es}.ts` (and compiled `.qm`) in sync. Avoid hardcoded UI strings in Python models/presenters.
+- **Active Settings UI:** `components/topbar/settings/SettingsPopup.qml` + `DynamicSettingsTab.qml` + `tabs/{InterfaceTab,AITab,SystemTab}.qml` (driven by `SettingsSchema`). Do not add features to legacy files (`topbar/SettingsPopup.qml`, `LeftBar.qml`, `SettingPage.qml`, `tabs/GeneralTab.qml`, `tabs/AppearanceTab.qml`).
+- **Avoid Duplicate Side Effects:** Keep `Theme` / `localization` sync bindings in one place (`main.qml` listening to `settingsFacade`), rather than duplicating imperative updates across individual tabs.
+
+## 7. Code Quality & Tooling
+
+- Python `>=3.12,<3.14` with modern type annotations (`| None`, `list[...]`, `dict[...]`, PEP 695 generics where appropriate).
+- Do not use `@staticmethod` in new code (avoid copying legacy usages in `core_facade.py` and `dumb_db/snapshots/`).
+- Follow SRP: keep modules focused and avoid dumping unrelated classes into one file.
+- Do not leave dead code, commented-out test suites, unused QML components, or backward-compatibility stubs unless explicitly requested.
+- Avoid silently swallowing exceptions (`except Exception: return [] / None`) without logging.
+- Verification commands:
+  - Tests: `uv run pytest`
+  - Linting (line length 100, rules `E, F, I, UP, B, TID`): `uv run ruff check src tests`

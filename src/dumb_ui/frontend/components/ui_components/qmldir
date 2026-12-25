@@ -8,3 +8,6 @@ DumbToolButton 1.0 ToolButton.qml
 DumbTextArea 1.0 TextArea.qml
 FocusFrame 1.0 FocusFrame.qml
 DumbIcon 1.0 Icon.qml
+DumbMarkdownText 1.0 MarkdownText.qml
+DumbSlider 1.0 DumbSlider.qml
+DumbSpinBox 1.0 DumbSpinBox.qml

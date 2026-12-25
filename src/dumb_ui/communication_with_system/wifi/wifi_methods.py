@@ -1,5 +1,6 @@
 import subprocess
 
+
 def split_nmcli_line(line: str) -> list[str]:
     """Split an `nmcli -t` line on unescaped colons."""
     parts: list[str] = []

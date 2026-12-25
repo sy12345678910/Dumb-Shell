@@ -1,7 +1,9 @@
 import subprocess
 from pathlib import Path
+
 from PySide6.QtCore import QFileSystemWatcher, QObject
-from communication_with_system.data_from_system import GetDataFromSystem
+
+from dumb_ui.communication_with_system.data_from_system import GetDataFromSystem
 
 
 def _find_backlight_dir() -> Path | None:

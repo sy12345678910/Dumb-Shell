@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../../themes"
+import themes
 
 Popup {
     id: popup
@@ -67,7 +67,7 @@ Popup {
                 text: shortName
                 color: Theme.textPrimary
                 opacity: 0.5
-                font.pixelSize: 10
+                font.pixelSize: Theme.scaledFont(10)
                 font.bold: true
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter

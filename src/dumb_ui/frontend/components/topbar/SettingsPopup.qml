@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../themes"
+import themes
 import "settings/tabs"
 import "settings"
 
@@ -15,12 +15,12 @@ Popup {
     readonly property color frameBorderColor: Theme.isDark ? "#444C56" : "#B8C0CC"
 
     readonly property var categories: [
-        { name: "Загальні", icon: Theme.icon("settings") },
-        { name: "Вигляд та Тема", icon: Theme.icon("dark_mode") },
-        { name: "Звук і Екран", icon: Theme.icon("brightness") },
-        { name: "Мережа", icon: Theme.icon("wifi") },
-        { name: "Система і Логи", icon: Theme.icon("terminal") },
-        { name: "Про оболонку", icon: Theme.icon("power") }
+        { name: qsTr("Загальні"), icon: Theme.icon("settings") },
+        { name: qsTr("Вигляд та Тема"), icon: Theme.icon("dark_mode") },
+        { name: qsTr("Звук і Екран"), icon: Theme.icon("brightness") },
+        { name: qsTr("Мережа"), icon: Theme.icon("wifi") },
+        { name: qsTr("Система і Логи"), icon: Theme.icon("terminal") },
+        { name: qsTr("Про оболонку"), icon: Theme.icon("power") }
     ]
 
     background: Rectangle {

@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 Item {
     id: root
@@ -25,9 +25,9 @@ Item {
 
             DumbLabel {
                 anchors.centerIn: parent
-                text: "Історія чатів"
+                text: qsTr("Історія чатів")
                 color: Theme.textPrimary
-                font.pixelSize: 15
+                font.pixelSize: Theme.scaledFont(15)
                 font.bold: true
             }
         }
@@ -36,6 +36,7 @@ Item {
             required property var model
             width: chatList.width
             height: 88
+
 
             SessionCard {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -52,7 +53,7 @@ Item {
         DumbLabel {
             anchors.centerIn: parent
             visible: chatFacade.sessionsCount === 0
-            text: "Чатів ще немає"
+            text: qsTr("Чатів ще немає")
             color: Theme.textSecondary
         }
     }

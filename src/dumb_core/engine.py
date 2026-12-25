@@ -1,204 +1,144 @@
 import asyncio
 import inspect
-from collections.abc import Awaitable, Callable, Sequence
-from contextvars import ContextVar
-from functools import wraps
+import logging
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from aifunckit.engine import AIEngine
-from aifunckit.events import ProgressEvent, ProgressStatus, progress_events
-from aifunckit.sdk import BasePlugin
-
+from dumb_core.agent_config import AgentConfigStore, AgentRuntimeConfig
+from dumb_core.agent_factory import (
+    AgentFactory,
+    ApprovalResult,
+    EngineCallback,
+    EngineDeps,
+    load_tools_from_dir,
+)
+from dumb_core.engine_validation import build_prompt_response, parse_approval_request
+from dumb_core.long_term_memory import LongTermMemory
+from dumb_core.session_history import SessionHistoryStore
 from shared.ipc_schemas import (
     ApprovalRequestPayload,
     ProgressPayload,
     PromptRequest,
     PromptResponse,
 )
-from dumb_core.engine_mapping import parse_engine_results, parse_approval_request, parse_progress_event
+
+logger = logging.getLogger(__name__)
+
+_PLUGINS_DIR = Path(__file__).resolve().parent / "plugins"
 
 ProgressCallback = Callable[[ProgressPayload], Awaitable[None] | None]
-ApprovalCallback = Callable[[ApprovalRequestPayload], Awaitable[bool] | bool]
+StreamChunkCallback = Callable[[str, str], Awaitable[None] | None]
+ApprovalCallback = Callable[
+    [ApprovalRequestPayload],
+    Awaitable[ApprovalResult | bool] | ApprovalResult | bool,
+]
 
 
 class DumbCoreEngine:
-    """Adapter around a single AIFuncKit AIEngine instance that emits live IPC payloads."""
+    """AI engine facade: owns an AgentFactory and emits live IPC payloads."""
 
     def __init__(
         self,
-        model_name: str = "gemma4:26b",
+        model_name: str = "gemma4:e4b",
         provider: str = "ollama",
-        plugins: Sequence[BasePlugin] | None = None,
-        db_path: Path | str = Path("~/.local/share/dumb_shell/aifunckit_runtime.db"),
+        tools: list[Callable[..., Any]] | None = None,
         on_progress: ProgressCallback | None = None,
         on_approval: ApprovalCallback | None = None,
+        on_stream_chunk: StreamChunkCallback | None = None,
+        config_store: AgentConfigStore | None = None,
+        memory: LongTermMemory | None = None,
+        chat_exists: Callable[[str], Awaitable[bool]] | None = None,
     ) -> None:
-        self._model_name = model_name
-        self._provider = provider
-        self._plugins: list[BasePlugin] = list(plugins or [])
-        self._db_path = db_path
         self._on_progress = on_progress
         self._on_approval = on_approval
-        self._engine: AIEngine | None = None
-        self._action_descriptions: dict[str, str] = {}
+        self._on_stream_chunk = on_stream_chunk
+        self._config_store = config_store
+        self._memory = memory
+        self._chat_exists = chat_exists
+        self._factory = AgentFactory(model_name, provider)
+        self._factory.add_tools(list(tools or ()))
+        self._factory.add_tools(load_tools_from_dir(_PLUGINS_DIR))
+        self._history = SessionHistoryStore()
+        self._stopped = False
+        self._stop_reason = "Stopped by user"
+        self._run_task: asyncio.Task[Any] | None = None
         self._init_lock = asyncio.Lock()
         self._run_lock = asyncio.Lock()
-        self._approval_ctx: ContextVar[ApprovalCallback | None] = ContextVar(
-            "dumb_core_approval_callback",
-            default=None,
-        )
-    
-    def register_plugin(self, plugin: BasePlugin) -> None:
-        self._instrument_plugin_actions(plugin)
-        self._plugins.append(plugin)
-        if self._engine is not None:
-            self._engine.register_plugin(plugin)
-            self._refresh_action_descriptions()
-
-    def _instrument_plugin_actions(self, plugin: BasePlugin) -> None:
-        for metadata in plugin.get_methods():
-            action = metadata.name
-            if not callable(action) or getattr(action, "_dumb_shell_instrumented", False):
-                continue
-
-            action_name = metadata.action_name
-            description = metadata.description.strip()
-            activity = description.split(". ", maxsplit=1)[0].rstrip(".") or action_name
-
-            @wraps(action)
-            async def instrumented_action(
-                *args: Any,
-                __action: Callable[..., Any] = action,
-                __action_name: str = action_name,
-                __activity: str = activity,
-                **kwargs: Any,
-            ) -> Any:
-                arguments = ", ".join(
-                    f"{name}={'[hidden]' if any(secret in name.lower() for secret in ('password', 'secret', 'token', 'api_key')) else value!r}"
-                    for name, value in kwargs.items()
-                )
-                if len(arguments) > 180:
-                    arguments = f"{arguments[:177]}..."
-                message = f"{__activity} ({arguments})" if arguments else __activity
-
-                await progress_events.publish(
-                    ProgressEvent(
-                        action_name=__action_name,
-                        status=ProgressStatus.STARTED,
-                        progress=0.0,
-                        message=message,
-                    )
-                )
-                try:
-                    if inspect.iscoroutinefunction(__action):
-                        result = await __action(*args, **kwargs)
-                    else:
-                        result = __action(*args, **kwargs)
-                except asyncio.TimeoutError:
-                    await progress_events.publish(
-                        ProgressEvent(
-                            action_name=__action_name,
-                            status=ProgressStatus.TIMED_OUT,
-                            progress=1.0,
-                            message=message,
-                        )
-                    )
-                    raise
-                except Exception as exc:
-                    await progress_events.publish(
-                        ProgressEvent(
-                            action_name=__action_name,
-                            status=ProgressStatus.FAILED,
-                            progress=1.0,
-                            message=f"{message} — {exc}",
-                        )
-                    )
-                    raise
-
-                await progress_events.publish(
-                    ProgressEvent(
-                        action_name=__action_name,
-                        status=ProgressStatus.COMPLETED,
-                        progress=1.0,
-                        message=message,
-                    )
-                )
-                return result
-
-            instrumented_action._dumb_shell_instrumented = True
-            instrumented_action._desc = metadata.description
-            instrumented_action._is_acceptable_by_default = metadata.is_acceptable_by_default
-            setattr(plugin, action_name, instrumented_action)
-
-    def _refresh_action_descriptions(self, engine: AIEngine | None = None) -> None:
-        registered_engine = engine or self._engine
-        if registered_engine is None:
-            return
-
-        descriptions: dict[str, str] = {}
-        for metadata in registered_engine.cached_metadata:
-            description = metadata.description.strip()
-            if not description:
-                continue
-
-            action_name = metadata.action_name
-            descriptions[action_name] = description
-            if metadata.plugin_name:
-                descriptions[f"{metadata.plugin_name}.{action_name}"] = description
-        self._action_descriptions = descriptions
 
     async def initialize(
         self,
         model_name: str | None = None,
         provider: str | None = None,
-    ) -> AIEngine:
+        temperature: float | None = None,
+    ) -> None:
         async with self._init_lock:
-            if self._engine is not None:
-                return self._engine
-
-            db_path: Path | str = self._db_path
-            if str(db_path) != ":memory:":
-                db_path = Path(db_path).expanduser()
-                db_path.parent.mkdir(parents=True, exist_ok=True)
-
-            engine = AIEngine(
-                ai_model=model_name or self._model_name,
-                provider=provider or self._provider,
-                db_path=db_path,
-                approval_callback=self._handle_approval_request,
-            )
-            for plugin in self._plugins:
-                engine.register_plugin(plugin)
-            self._refresh_action_descriptions(engine)
-            await engine.initialize()
-            self._engine = engine
+            self._factory.ensure_agent(model_name, provider, temperature)
             self.resume()
-            return self._engine
 
-    async def _handle_approval_request(
-        self,
-        action_name: str,
-        args: dict[str, Any],
-    ) -> bool:
-        callback = self._approval_ctx.get() or self._on_approval
-        if callback is None:
-            return False
+    async def _load_config(self) -> AgentRuntimeConfig:
+        if self._config_store is None:
+            return AgentRuntimeConfig(
+                model_name="gemma4:e4b",
+                provider="ollama",
+                temperature=0.7,
+                history_limit=50,
+            )
+        return await self._config_store.load()
 
-        payload = parse_approval_request(action_name, args)
-        result = callback(payload)
-        if inspect.isawaitable(result):
-            return bool(await result)
-        return bool(result)
+    async def list_models(self) -> list[str]:
+        """Return model names available on the configured provider."""
+        return await self._factory.list_models()
 
-    async def _emit_progress(
+    async def _emit(
         self,
         callback: ProgressCallback | None,
-        payload: ProgressPayload,
+        session_id: str,
+        stage: str,
+        message: str,
     ) -> None:
         if callback is None:
             return
-        result = callback(payload)
+        result = callback(ProgressPayload(session_id=session_id, stage=stage, message=message))
+        if inspect.isawaitable(result):
+            await result
+
+    def _reporter(
+        self,
+        callback: ProgressCallback | None,
+        session_id: str,
+    ) -> Callable[[str, str], Awaitable[None] | None]:
+        async def report(stage: str, message: str) -> None:
+            await self._emit(callback, session_id, stage, message)
+
+        return report
+
+    def _approval_handler(
+        self,
+        callback: ApprovalCallback | None,
+    ) -> EngineCallback:
+        async def handle(action_name: str, args: dict[str, Any], session_id: str) -> ApprovalResult:
+            if callback is None:
+                return ApprovalResult(approved=False)
+            payload = parse_approval_request(action_name, args, session_id)
+            result = callback(payload)
+            if inspect.isawaitable(result):
+                result = await result
+            if isinstance(result, ApprovalResult):
+                return result
+            return ApprovalResult(approved=bool(result))
+
+        return handle
+
+    async def _emit_stream_chunk(
+        self,
+        callback: StreamChunkCallback | None,
+        session_id: str,
+        delta: str,
+    ) -> None:
+        if callback is None or not delta:
+            return
+        result = callback(session_id, delta)
         if inspect.isawaitable(result):
             await result
 
@@ -207,65 +147,101 @@ class DumbCoreEngine:
         request: PromptRequest,
         on_progress: ProgressCallback | None = None,
         on_approval: ApprovalCallback | None = None,
+        on_stream_chunk: StreamChunkCallback | None = None,
     ) -> PromptResponse:
         progress_cb = on_progress or self._on_progress
-        engine = await self.initialize(request.model_name, request.provider)
+        approval_cb = on_approval or self._on_approval
+        stream_cb = on_stream_chunk or self._on_stream_chunk
 
-        token = self._approval_ctx.set(on_approval or self._on_approval)
-        try:
-            async with self._run_lock:
-                async def handle_event(event: ProgressEvent) -> None:
-                    payload = parse_progress_event(
-                        request.session_id,
-                        event,
-                        self._action_descriptions,
-                    )
-                    await self._emit_progress(progress_cb, payload)
-
-                unsubscribe = engine.subscribe_to_progress(handle_event)
-                try:
-                    await self._emit_progress(
-                        progress_cb,
-                        ProgressPayload(
-                            session_id=request.session_id,
-                            stage="started",
-                            message="Starting engine...",
-                        ),
-                    )
-                    results = await engine.run_engine(request.text)
-                    response = parse_engine_results(request.session_id, results)
-                    await self._emit_progress(
-                        progress_cb,
-                        ProgressPayload(
-                            session_id=request.session_id,
-                            stage="completed",
-                            message="Completed.",
-                        ),
-                    )
-                    return response
-                except Exception as exc:
-                    await self._emit_progress(
-                        progress_cb,
-                        ProgressPayload(
-                            session_id=request.session_id,
-                            stage="failed",
-                            message=str(exc),
-                        ),
-                    )
-                    return PromptResponse(
+        async with self._run_lock:
+            self.resume()
+            await self._emit(progress_cb, request.session_id, "started", "Starting engine...")
+            try:
+                config = await self._load_config()
+                await self._drop_history_if_chat_deleted(request.session_id)
+                await self.initialize(
+                    request.model_name or config.model_name,
+                    request.provider or config.provider,
+                    config.temperature,
+                )
+                self._history.max_messages = config.history_limit
+                response = await self._run_agent(request, progress_cb, approval_cb, stream_cb)
+                if response is None:
+                    response = PromptResponse(
                         session_id=request.session_id,
                         content="",
-                        error=str(exc),
+                        error=self._stop_reason,
                     )
-                finally:
-                    unsubscribe()
+                await self._emit(progress_cb, request.session_id, "completed", "Completed.")
+                return response
+            except asyncio.CancelledError:
+                if not self._stopped:
+                    raise
+                return PromptResponse(
+                    session_id=request.session_id,
+                    content="",
+                    error=self._stop_reason,
+                )
+            except Exception as exc:
+                await self._emit(progress_cb, request.session_id, "failed", str(exc))
+                return PromptResponse(
+                    session_id=request.session_id,
+                    content="",
+                    error=str(exc),
+                )
+
+    async def _drop_history_if_chat_deleted(self, session_id: str) -> None:
+        """Forget in-memory history for sessions deleted from dumb-db."""
+        if self._chat_exists is None or not self._history.get(session_id):
+            return
+        try:
+            exists = await self._chat_exists(session_id)
+        except Exception:
+            logger.exception("Failed to verify chat existence for %s", session_id)
+            return
+        if not exists:
+            self._history.clear(session_id)
+
+    async def _run_agent(
+        self,
+        request: PromptRequest,
+        progress_cb: ProgressCallback | None,
+        approval_cb: ApprovalCallback | None,
+        stream_cb: StreamChunkCallback | None,
+    ) -> PromptResponse | None:
+        agent = self._factory.agent
+        assert agent is not None
+        if self._stopped:
+            return None
+
+        deps = EngineDeps(
+            session_id=request.session_id,
+            approval_callback=self._approval_handler(approval_cb),
+            progress=self._reporter(progress_cb, request.session_id),
+            memory=self._memory,
+        )
+        self._run_task = asyncio.current_task()
+        try:
+            async with agent.run_stream(
+                request.text,
+                deps=deps,
+                message_history=self._history.get(request.session_id) or None,
+            ) as stream:
+                async for delta in stream.stream_text(delta=True):
+                    if delta:
+                        await self._emit_stream_chunk(stream_cb, request.session_id, delta)
+                output = await stream.get_output()
+                self._history.record(request.session_id, list(stream.all_messages()))
+                return build_prompt_response(request.session_id, stream, output=output)
         finally:
-            self._approval_ctx.reset(token)
+            self._run_task = None
 
     def stop(self, reason: str = "Stopped by user") -> None:
-        if self._engine is not None:
-            self._engine.stop_engine(reason)
-    
+        self._stopped = True
+        self._stop_reason = reason
+        task = self._run_task
+        if task is not None and not task.done():
+            task.cancel()
+
     def resume(self) -> None:
-        if self._engine is not None:
-            self._engine.resume_engine()
+        self._stopped = False

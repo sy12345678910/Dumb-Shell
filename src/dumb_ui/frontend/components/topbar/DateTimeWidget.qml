@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 ToolButton {
     id: control
@@ -28,7 +28,7 @@ ToolButton {
             DumbText {
                 text: Qt.formatTime(control.currentDate, "hh:mm")
                 color: Theme.textPrimary
-                font.pixelSize: 12
+                font.pixelSize: Theme.scaledFont(12)
                 font.bold: true
                 Layout.alignment: Qt.AlignHCenter
             }
@@ -37,7 +37,7 @@ ToolButton {
                 text: Qt.formatDate(control.currentDate, "dd.MM.yyyy") 
                 color: Theme.textSecondary !== undefined ? Theme.textSecondary : Theme.textPrimary
                 opacity: Theme.textSecondary !== undefined ? 1.0 : 0.7
-                font.pixelSize: 10
+                font.pixelSize: Theme.scaledFont(10)
                 Layout.alignment: Qt.AlignHCenter
             }
         }

@@ -2,8 +2,8 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 ItemDelegate {
     id: root
@@ -29,7 +29,7 @@ ItemDelegate {
             width: root.width - 20
             text: root.title
             color: root.selected ? Theme.accent : Theme.textPrimary
-            font.pixelSize: 12
+            font.pixelSize: Theme.scaledFont(12)
             font.bold: true
             elide: Text.ElideRight
         }
@@ -38,7 +38,7 @@ ItemDelegate {
             width: root.width - 20
             text: root.modelName
             color: Theme.textSecondary
-            font.pixelSize: 10
+            font.pixelSize: Theme.scaledFont(10)
             elide: Text.ElideRight
         }
     }

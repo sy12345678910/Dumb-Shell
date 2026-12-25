@@ -11,8 +11,12 @@ from PySide6.QtDBus import (
 
 
 class _DBusSignalReceiver(QObject):
-    """Receives QDBusMessage signals on a QObject slot and forwards the first argument."""
-    def __init__(self, handler: Callable[[str], None], parent: QObject | None = None) -> None:
+    """Receives QDBusMessage signals on a QObject slot and forwards arguments."""
+    def __init__(
+        self,
+        handler: Callable[[list[object]], None],
+        parent: QObject | None = None,
+    ) -> None:
         super().__init__(parent)
         self._handler = handler
 
@@ -20,7 +24,7 @@ class _DBusSignalReceiver(QObject):
     def on_signal(self, msg: QDBusMessage) -> None:
         args = msg.arguments()
         if args:
-            self._handler(str(args[0]))
+            self._handler(list(args))
 
 
 class DBusRequester(QObject):
@@ -29,7 +33,7 @@ class DBusRequester(QObject):
         service: str,
         path: str,
         interface: str,
-        timeout_ms: int = 300_000,
+        timeout_ms: int = 120_000,
         parent: QObject | None = None,
     ) -> None:
         super().__init__(parent)
@@ -45,10 +49,6 @@ class DBusRequester(QObject):
         ] = {}
         self._receivers: dict[str, _DBusSignalReceiver] = {}
 
-    def call_sync(self, method: str, *args: object) -> tuple[bool, object]:
-        reply = QDBusReply(self._iface.call(method, *args))
-        return reply.isValid(), (reply.value() if reply.isValid() else reply.error().message())
-
     def call_async(
         self,
         method: str,
@@ -62,6 +62,9 @@ class DBusRequester(QObject):
         watcher.finished.connect(self._on_finished)
 
     def subscribe(self, signal_name: str, handler: Callable[[str], None]) -> bool:
+        return self.subscribe_args(signal_name, lambda args: handler(str(args[0])))
+
+    def subscribe_args(self, signal_name: str, handler: Callable[[list[object]], None]) -> bool:
         old_receiver = self._receivers.pop(signal_name, None)
         if old_receiver is not None:
             old_receiver.deleteLater()

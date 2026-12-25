@@ -1,12 +1,10 @@
-import os
-
 from PySide6.QtCore import QObject, Signal
 
-from chat.facade import ChatStorageFacade
-from chat.message import ChatMessageService, MessagesListModel
-from chat.runner import AsyncOperationRunner
-from chat.session import ChatSessionService, SessionsListModel
-from schemas.chat import ChatMessageSchema, ChatSessionSchema
+from dumb_db.client import DumbDbClient
+from dumb_ui.async_runner import AsyncOperationRunner
+from dumb_ui.chat.message import ChatMessageService, MessagesListModel
+from dumb_ui.chat.session import ChatSessionService, SessionsListModel
+from shared.chat_schemas import ChatMessageSchema, ChatSessionSchema
 
 
 class ChatService(QObject):
@@ -18,13 +16,9 @@ class ChatService(QObject):
     busyChanged = Signal()
     errorChanged = Signal()
 
-    def __init__(
-        self,
-        parent: QObject | None = None,
-        path_db: str | os.PathLike[str] | None = None,
-    ) -> None:
+    def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._runner = AsyncOperationRunner(self, path_db=path_db)
+        self._runner = AsyncOperationRunner(self)
         self._sessions = ChatSessionService(self)
         self._messages = ChatMessageService(self)
 
@@ -60,7 +54,7 @@ class ChatService(QObject):
         return self._runner.error_text
 
     def refresh_sessions(self) -> None:
-        async def operation(storage: ChatStorageFacade) -> list[ChatSessionSchema]:
+        async def operation(storage: DumbDbClient) -> list[ChatSessionSchema]:
             return await self._sessions.list_sessions(storage)
 
         def on_success(sessions: list[ChatSessionSchema]) -> None:
@@ -74,7 +68,7 @@ class ChatService(QObject):
             return
 
         async def operation(
-            storage: ChatStorageFacade,
+            storage: DumbDbClient,
         ) -> tuple[ChatSessionSchema | None, list[ChatMessageSchema]]:
             session = await self._sessions.get_session(storage, session_id)
             messages = await self._messages.load_messages(storage, session_id)
@@ -100,7 +94,7 @@ class ChatService(QObject):
             return
 
         async def operation(
-            storage: ChatStorageFacade,
+            storage: DumbDbClient,
         ) -> tuple[str, str, list[ChatMessageSchema], list[ChatSessionSchema]]:
             session_id, title = await self._sessions.create_session(storage, content[:80])
             messages = await self._messages.add_user_message(storage, session_id, content)
@@ -127,7 +121,7 @@ class ChatService(QObject):
             return
 
         async def operation(
-            storage: ChatStorageFacade,
+            storage: DumbDbClient,
         ) -> tuple[list[ChatMessageSchema], list[ChatSessionSchema]]:
             messages = await self._messages.add_user_message(storage, session_id, content)
             sessions = await self._sessions.list_sessions(storage)
@@ -155,7 +149,7 @@ class ChatService(QObject):
             return
 
         async def operation(
-            storage: ChatStorageFacade,
+            storage: DumbDbClient,
         ) -> tuple[list[ChatMessageSchema], list[ChatSessionSchema]]:
             messages = await self._messages.add_assistant_message(
                 storage,
@@ -179,6 +173,18 @@ class ChatService(QObject):
 
         self._runner.submit(operation, on_success)
 
+    def append_stream_chunk(
+        self,
+        session_id: str,
+        delta: str,
+        model_name: str | None = None,
+    ) -> None:
+        if self._sessions.selected_session_id == session_id:
+            self._messages.append_stream_chunk(session_id, delta, model_name)
+
+    def discard_stream_chunk(self, session_id: str) -> None:
+        self._messages.discard_stream(session_id)
+
     def clear_selected_chat(self) -> None:
         self._sessions.clear_selection()
         self._messages.clear()
@@ -190,7 +196,7 @@ class ChatService(QObject):
             return
 
         async def operation(
-            storage: ChatStorageFacade,
+            storage: DumbDbClient,
         ) -> tuple[bool, list[ChatSessionSchema]]:
             return await self._sessions.delete_session(storage, session_id)
 

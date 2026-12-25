@@ -1,21 +1,21 @@
 [project]
 name = "dumb-shell"
 version = "0.1.0"
-description = "AI-driven shell and Wayland overlay powered by QML and AIFuncKit"
+description = "AI-driven shell and Wayland overlay powered by QML and Pydantic AI"
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 authors = [
     { name = "sashayuvko2" }
 ]
-keywords = ["linux", "desktop-environment", "qml", "pyside6", "ai", "wayland", "aifunckit"]
+keywords = ["linux", "desktop-environment", "qml", "pyside6", "ai", "wayland", "pydantic-ai"]
 
 dependencies = [
     "pyside6>=6.8.0",
     "pydantic>=2.10.0",
     "dbus-fast>=2.24.0",
     "psutil>=6.1.0",
-    "aifunckit>=0.3.2",
     "aiosqlite>=0.22.1",
+    "pydantic-ai>=2.83.0",
 ]
 
 [project.optional-dependencies]
@@ -27,8 +27,9 @@ dev = [
 ]
 
 [project.scripts]
-dumb-ui = "dumb_shell.main:ui_endpoint"
-dumb-core = "dumb_core.main:core_endpoint"
+dumb-ui = "dumb_ui.ui_endpoint:main"
+dumb-core = "dumb_core.core_endpoint:main"
+dumb-db = "dumb_db.db_endpoint:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -38,6 +39,7 @@ build-backend = "hatchling.build"
 packages = [
     "src/dumb_ui",
     "src/dumb_core",
+    "src/dumb_db",
     "src/shared",
 ]
 

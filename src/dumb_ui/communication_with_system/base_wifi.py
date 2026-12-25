@@ -1,4 +1,4 @@
-from PySide6.QtCore import QObject, QProcess, QCoreApplication
+from PySide6.QtCore import QCoreApplication, QObject, QProcess
 
 
 class BaseWifiProcess(QObject):

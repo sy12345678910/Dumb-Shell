@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
 
-import "../../themes"
+import themes
 
 ComboBox {
     id: control
@@ -22,7 +22,8 @@ ComboBox {
         leftPadding: 10
         rightPadding: 24
         text: control.displayText
-        font.pixelSize: 12
+        font.pixelSize: Theme.scaledFont(12)
+        font.family: Theme.resolvedFontFamily
         color: Theme.textPrimary
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -49,9 +50,18 @@ ComboBox {
         }
 
         contentItem: Text {
-            text: control.textRole ? (Array.isArray(control.model) ? modelData[control.textRole] : model[control.textRole]) : modelData
+            text: {
+                if (!control.textRole)
+                    return modelData
+                var data = (modelData !== undefined && modelData !== null) ? modelData : model
+                if (data === undefined || data === null)
+                    return ""
+                var value = data[control.textRole]
+                return value !== undefined ? value : data
+            }
             color: highlighted ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textPrimary
-            font.pixelSize: 12
+            font.pixelSize: Theme.scaledFont(12)
+            font.family: Theme.resolvedFontFamily
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }

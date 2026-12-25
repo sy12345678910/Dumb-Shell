@@ -1,0 +1,56 @@
+import logging
+from dataclasses import dataclass
+
+from dumb_db.client import DumbDbClient
+from shared.settings_schemas import SettingsSchema
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_PROVIDER = "ollama"
+
+
+@dataclass(frozen=True)
+class AgentRuntimeConfig:
+    """Runtime configuration the engine needs for a single run."""
+
+    model_name: str
+    provider: str
+    temperature: float
+    history_limit: int
+
+
+class AgentConfigStore:
+    """Loads agent runtime config from the ('ui', 'settings') snapshot via dumb-db.
+
+    `SettingsSchema` (written by the UI settings service) is the single source
+    of truth for `default_model`, `temperature` and `history_limit`.
+    Falls back to the last successfully loaded config (or schema defaults)
+    when dumb-db is unreachable, so the engine never blocks on storage errors.
+    """
+
+    def __init__(self, client: DumbDbClient | None = None) -> None:
+        self._client = client or DumbDbClient()
+        defaults = SettingsSchema()
+        self._cached = AgentRuntimeConfig(
+            model_name=defaults.default_model,
+            provider=DEFAULT_PROVIDER,
+            temperature=defaults.temperature,
+            history_limit=defaults.history_limit,
+        )
+
+    async def load(self) -> AgentRuntimeConfig:
+        try:
+            settings = await self._client.load_settings()
+        except Exception:
+            logger.exception("Failed to load settings for agent config; using cached")
+            return self._cached
+        self._cached = AgentRuntimeConfig(
+            model_name=settings.default_model,
+            provider=DEFAULT_PROVIDER,
+            temperature=settings.temperature,
+            history_limit=settings.history_limit,
+        )
+        return self._cached
+
+    async def close(self) -> None:
+        await self._client.close()

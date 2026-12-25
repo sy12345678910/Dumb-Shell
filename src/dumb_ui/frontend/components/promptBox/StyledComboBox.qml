@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
-import "../../themes"
+import themes
 
 pragma ComponentBehavior: Bound
 
@@ -10,7 +10,8 @@ ComboBox {
 
     implicitHeight: 32
     implicitWidth: Math.max(130, contentItem.implicitWidth + 36)
-    font.pixelSize: 12
+    font.pixelSize: Theme.scaledFont(12)
+    font.family: Theme.resolvedFontFamily
     font.bold: true
 
     indicator: IconImage {
@@ -52,7 +53,8 @@ ComboBox {
         contentItem: Text {
             text: itemDelegate.modelData
             color: Theme.textPrimary
-            font.pixelSize: 12
+            font.pixelSize: Theme.scaledFont(12)
+            font.family: Theme.resolvedFontFamily
             font.bold: combo.currentIndex === itemDelegate.index
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight

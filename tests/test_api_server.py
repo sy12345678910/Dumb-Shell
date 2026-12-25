@@ -3,7 +3,7 @@ import asyncio
 import pytest
 from dbus_fast.service import ServiceInterface
 
-from dumb_core.api_gatewey import CoreDBusInterface
+from dumb_core.api_get import CoreDBusInterface
 from dumb_core.engine import DumbCoreEngine
 from shared.ipc_schemas import (
     ApprovalRequestPayload,
@@ -25,14 +25,30 @@ class _StubEngine(DumbCoreEngine):
         super().__init__()
         self.stopped_reason: str | None = None
 
-    async def run(self, request: PromptRequest, on_progress=None, on_approval=None) -> PromptResponse:
+    async def run(
+        self,
+        request: PromptRequest,
+        on_progress=None,
+        on_approval=None,
+        on_stream_chunk=None,
+    ) -> PromptResponse:
         if on_progress is not None:
-            on_progress(ProgressPayload(session_id=request.session_id, stage="started", message="hi"))
+            on_progress(
+                ProgressPayload(
+                    session_id=request.session_id, stage="started", message="hi"
+                )
+            )
+        if on_stream_chunk is not None:
+            on_stream_chunk(request.session_id, "chunk-1")
 
         approved = True
         if on_approval is not None:
             approved = await on_approval(
-                ApprovalRequestPayload(action_id="act-1", action_name="shell_exec")
+                ApprovalRequestPayload(
+                    session_id=request.session_id,
+                    action_id="act-1",
+                    action_name="shell_exec",
+                )
             )
 
         return PromptResponse(
@@ -59,8 +75,10 @@ async def test_api_server_facade_forwards_prompt_progress_and_approval() -> None
 
     emitted_progress: list[str] = []
     emitted_approvals: list[str] = []
+    emitted_chunks: list[tuple[str, str]] = []
     interface.Progress = lambda payload: emitted_progress.append(payload)  # type: ignore[method-assign]
     interface.ApprovalRequested = lambda payload: emitted_approvals.append(payload)  # type: ignore[method-assign]
+    interface.StreamChunk = lambda sid, delta: emitted_chunks.append((sid, delta))  # type: ignore[method-assign]
 
     request = PromptRequest(
         session_id="sess-1",
@@ -74,6 +92,7 @@ async def test_api_server_facade_forwards_prompt_progress_and_approval() -> None
 
     assert len(emitted_progress) == 1
     assert len(emitted_approvals) == 1
+    assert emitted_chunks == [("sess-1", "chunk-1")]
     assert resolve_approval(interface, "act-1", True) is True
 
     raw_response = await task

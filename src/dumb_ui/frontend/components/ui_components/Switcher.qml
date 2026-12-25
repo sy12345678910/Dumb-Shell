@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import "../../themes"
+import themes
 
 Switch {
     id: control
@@ -33,7 +33,8 @@ Switch {
 
     contentItem: Text {
         text: control.text
-        font.pixelSize: 12
+        font.pixelSize: Theme.scaledFont(12)
+        font.family: Theme.resolvedFontFamily
         color: Theme.textPrimary
         verticalAlignment: Text.AlignVCenter
         leftPadding: control.indicator.width + control.spacing

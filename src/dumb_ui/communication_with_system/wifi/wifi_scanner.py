@@ -1,9 +1,12 @@
-from PySide6.QtCore import QObject, Signal, QProcess
-from communication_with_system.wifi.wifi_methods import (
-    split_nmcli_line,
+from PySide6.QtCore import QObject, QProcess, Signal
+
+from dumb_ui.communication_with_system.base_wifi import BaseWifiProcess
+from dumb_ui.communication_with_system.blocking import run_blocking
+from dumb_ui.communication_with_system.wifi.wifi_methods import (
     get_saved_ssids,
+    split_nmcli_line,
 )
-from communication_with_system.base_wifi import BaseWifiProcess
+
 
 class WifiScanner(BaseWifiProcess):
     """Asynchronously scans and parses available Wi-Fi networks via `nmcli`."""
@@ -30,16 +33,26 @@ class WifiScanner(BaseWifiProcess):
         raw = self.read_stdout()
         if exit_code != 0 and not raw.strip():
             self.scanCompleted.emit([], 0, "")
-        else:
-            networks, active_sig, active_name = self._parse_networks(raw)
-            self.scanCompleted.emit(networks, active_sig, active_name)
+            self._finish_scan()
+            return
+        run_blocking(
+            get_saved_ssids,
+            on_success=lambda saved: self._complete_scan(raw, saved),
+            on_error=lambda _err: self._complete_scan(raw, set()),
+            parent=self,
+        )
 
+    def _complete_scan(self, raw: str, saved_ssids: set[str]) -> None:
+        networks, active_sig, active_name = self._parse_networks(raw, saved_ssids)
+        self.scanCompleted.emit(networks, active_sig, active_name)
+        self._finish_scan()
+
+    def _finish_scan(self) -> None:
         if self._pending_rescan:
             self._pending_rescan = False
             self.scan(rescan=True)
 
-    def _parse_networks(self, out: str) -> tuple[list[dict], int, str]:
-        saved_ssids = get_saved_ssids()
+    def _parse_networks(self, out: str, saved_ssids: set[str]) -> tuple[list[dict], int, str]:
         parsed: list[dict] = []
         seen_ssids: set[str] = set()
         active_sig = 0

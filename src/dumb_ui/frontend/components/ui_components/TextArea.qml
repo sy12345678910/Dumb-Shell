@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import "../../themes"
+import themes
 
 ScrollView {
     id: root
@@ -19,7 +19,8 @@ ScrollView {
 
     TextArea {
         id: textArea
-        font.pixelSize: 12
+        font.pixelSize: Theme.scaledFont(12)
+        font.family: Theme.resolvedFontFamily
         color: Theme.textPrimary
         placeholderTextColor: Theme.textSecondary
         wrapMode: TextEdit.Wrap

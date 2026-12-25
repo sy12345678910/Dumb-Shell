@@ -3,8 +3,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../themes"
-import "../ui_components"
+import themes
+import ui_components
 
 ColumnLayout {
     id: root
@@ -23,7 +23,7 @@ ColumnLayout {
             Layout.fillWidth: true
             text: chatFacade.selectedSessionTitle
             color: Theme.textPrimary
-            font.pixelSize: 14
+            font.pixelSize: Theme.scaledFont(14)
             font.bold: true
             elide: Text.ElideRight
         }
@@ -35,6 +35,8 @@ ColumnLayout {
         Layout.fillHeight: true
         clip: true
         spacing: 8
+        flickDeceleration: 10000
+        maximumFlickVelocity: 5000
         model: chatFacade.messagesModel
 
         delegate: MessageBubble {
@@ -48,5 +50,32 @@ ColumnLayout {
         onCountChanged: Qt.callLater(function() {
             messagesView.positionViewAtEnd()
         })
+
+        Connections {
+            target: chatFacade.messagesModel
+            function onDataChanged() {
+                Qt.callLater(function() {
+                    messagesView.positionViewAtEnd()
+                })
+            }
+        }
+
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: function(event) {
+                const delta = event.pixelDelta.y !== 0
+                    ? event.pixelDelta.y * 1.5
+                    : event.angleDelta.y * 1.5
+                const maxContentY = Math.max(0, messagesView.contentHeight - messagesView.height)
+
+                if (delta !== 0 && maxContentY > 0) {
+                    messagesView.contentY = Math.max(
+                        0,
+                        Math.min(maxContentY, messagesView.contentY - delta)
+                    )
+                    event.accepted = true
+                }
+            }
+        }
     }
 }

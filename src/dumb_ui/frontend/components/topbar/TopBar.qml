@@ -1,7 +1,7 @@
 import QtQuick
-import "."
-import "../../themes"
+import themes
 import "calendar"
+import "settings"
 
 Row {
     id: root
@@ -30,7 +30,8 @@ Row {
         onClicked: {
             var isDark = !Theme.isDark
             Theme.isDark = isDark
-            snapshotFacade.setTheme(isDark)
+            settingsFacade.setIsDark(isDark)
+            settingsFacade.autoSave()
         }
     }
 
@@ -57,7 +58,7 @@ Row {
             id: brightnessPopup
             y: brightnessBtn.height + 6
             x: brightnessBtn.width - width
-            title: "Яскравість"
+            title: qsTr("Яскравість")
             iconPath: "../../icons/brightness.svg"
             from: 5
             to: 100
@@ -86,7 +87,7 @@ Row {
     TopBarButton {
         id: wifiBtn
         iconPath: "../../icons/wifi.svg"
-        labelText: sysFacade.wifiEnabled ? "Wi-Fi" : "Wi-Fi вимк."
+        labelText: sysFacade.wifiEnabled ? "Wi-Fi" : qsTr("Wi-Fi вимк.")
         onClicked: wifiPopup.open()
 
         WifiPopup {

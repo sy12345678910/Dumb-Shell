@@ -1,8 +1,6 @@
-import os
-
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
-from chat.chat import ChatService
+from dumb_ui.chat.chat import ChatService
 
 
 class ChatFacade(QObject):
@@ -12,13 +10,9 @@ class ChatFacade(QObject):
     busyChanged = Signal()
     errorChanged = Signal()
 
-    def __init__(
-        self,
-        parent: QObject | None = None,
-        path_db: str | os.PathLike[str] | None = None,
-    ) -> None:
+    def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self._chat = ChatService(self, path_db=path_db)
+        self._chat = ChatService(self)
         self._chat.sessionsChanged.connect(self.sessionsChanged)
         self._chat.messagesChanged.connect(self.messagesChanged)
         self._chat.selectedSessionChanged.connect(self.selectedSessionChanged)
@@ -83,6 +77,19 @@ class ChatFacade(QObject):
             model_name or None,
             actions_json or None,
         )
+
+    @Slot(str, str, str)
+    def appendStreamChunk(
+        self,
+        session_id: str,
+        delta: str,
+        model_name: str = "",
+    ) -> None:
+        self._chat.append_stream_chunk(session_id, delta, model_name or None)
+
+    @Slot(str)
+    def discardStreamChunk(self, session_id: str) -> None:
+        self._chat.discard_stream_chunk(session_id)
 
     @Slot()
     def clearSelectedChat(self) -> None:

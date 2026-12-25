@@ -3,16 +3,17 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../../themes"
-import "../promptBox"
-import "../ui_components"
+import themes
+import promptBox
+import ui_components
 
 ColumnLayout {
     id: root
 
     property string pendingPromptText: ""
     property string pendingPromptModel: ""
-    property string activePromptModel: ""
+    // model name used per session_id for the in-flight prompt
+    property var promptModels: ({})
 
     spacing: 8
 
@@ -21,9 +22,10 @@ ColumnLayout {
 
         function onSelectedSessionChanged() {
             if (chatFacade.selectedSessionId !== "" && root.pendingPromptText !== "") {
-                root.activePromptModel = root.pendingPromptModel
+                var sessionId = chatFacade.selectedSessionId
+                root.promptModels[sessionId] = root.pendingPromptModel
                 coreFacade.sendPrompt(
-                    chatFacade.selectedSessionId,
+                    sessionId,
                     root.pendingPromptText,
                     root.pendingPromptModel,
                     "ollama"
@@ -37,8 +39,16 @@ ColumnLayout {
     Connections {
         target: coreFacade
 
+        function onStreamChunk(session_id, delta) {
+            chatFacade.appendStreamChunk(session_id, delta, root.promptModels[session_id] || "")
+        }
+
         function onPromptCompleted(session_id, content, action_json, error) {
+            var modelName = root.promptModels[session_id] || ""
+            delete root.promptModels[session_id]
+
             if (error !== "") {
+                chatFacade.discardStreamChunk(session_id)
                 return
             }
 
@@ -47,7 +57,7 @@ ColumnLayout {
                 chatFacade.addAssistantMessage(
                     session_id,
                     output,
-                    root.activePromptModel,
+                    modelName,
                     action_json
                 )
             }
@@ -66,9 +76,9 @@ ColumnLayout {
     DumbLabel {
         visible: coreFacade.activityLog !== ""
         Layout.fillWidth: true
-        text: "Дії агента"
+        text: qsTr("Дії агента")
         color: Theme.textSecondary
-        font.pixelSize: 11
+        font.pixelSize: Theme.scaledFont(11)
     }
 
     ScrollView {
@@ -93,7 +103,7 @@ ColumnLayout {
             // wrapMode: TextArea.Wrap
             text: coreFacade.activityLog
             // color: Theme.textPrimary
-            font.pixelSize: 12
+            font.pixelSize: Theme.scaledFont(12)
             background: null
 
             onTextChanged: Qt.callLater(function() {
@@ -123,10 +133,12 @@ ColumnLayout {
                 chatFacade.createChat(message)
             } else {
                 chatFacade.sendMessage(message)
-                root.activePromptModel = option1
+                root.promptModels[chatFacade.selectedSessionId] = option1
                 coreFacade.sendPrompt(chatFacade.selectedSessionId, message, option1, "ollama")
             }
         }
         onStopped: coreFacade.stop()
     }
+
+    ApprovalDialog {}
 }

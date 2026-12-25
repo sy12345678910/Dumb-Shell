@@ -1,5 +1,5 @@
 import QtQuick
-import "../../themes"
+import themes
 
 Rectangle {
     property bool hovered: false

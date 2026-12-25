@@ -1,12 +1,13 @@
 import QtQuick
 import QtQuick.Controls
-import "../../themes"
+import themes
 
 TextField {
     id: control
     implicitHeight: 32
     implicitWidth: 160
-    font.pixelSize: 12
+    font.pixelSize: Theme.scaledFont(12)
+    font.family: Theme.resolvedFontFamily
     color: Theme.textPrimary
     placeholderTextColor: Theme.textSecondary
     leftPadding: 10

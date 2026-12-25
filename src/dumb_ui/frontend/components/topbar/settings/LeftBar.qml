@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../themes"
-import "../../ui_components"
+import themes
+import ui_components
 
 Rectangle {
     id: sidebar
@@ -29,7 +29,7 @@ Rectangle {
             Layout.topMargin: 2
             Layout.bottomMargin: 8
 
-            DumbText { text: "Налаштування"; isHeader: true; Layout.fillWidth: true }
+            DumbText { text: qsTr("Налаштування"); isHeader: true; Layout.fillWidth: true }
             DumbLabel { text: "v0.1"; isBadge: true; isMuted: true }
         }
 
@@ -92,7 +92,7 @@ Rectangle {
 
         DumbButton {
             Layout.fillWidth: true
-            text: "Перезапустити UI"
+            text: qsTr("Перезапустити UI")
             onClicked: sidebar.restartRequested()
         }
     }

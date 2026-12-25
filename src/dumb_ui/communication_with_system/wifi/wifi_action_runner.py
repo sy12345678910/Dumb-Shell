@@ -1,7 +1,9 @@
-from PySide6.QtCore import Signal
-from PySide6.QtCore import QObject, QProcess
-from communication_with_system.base_wifi import BaseWifiProcess
-from communication_with_system.wifi.wifi_methods import get_saved_ssids
+from PySide6.QtCore import QObject, QProcess, Signal
+
+from dumb_ui.communication_with_system.base_wifi import BaseWifiProcess
+from dumb_ui.communication_with_system.blocking import run_blocking
+from dumb_ui.communication_with_system.wifi.wifi_methods import get_saved_ssids
+
 
 class WifiActionRunner(BaseWifiProcess):
     """Executes Wi-Fi connect, disconnect, and radio toggle commands via `nmcli`."""
@@ -24,10 +26,23 @@ class WifiActionRunner(BaseWifiProcess):
         self.actionCompleted.emit(self._last_action, exit_code == 0)
 
     def connect_network(self, ssid: str, password: str = "") -> None:
-        if not password and ssid in get_saved_ssids():
+        if password:
+            self._run_connect(ssid, password)
+            return
+        run_blocking(
+            get_saved_ssids,
+            on_success=lambda saved: self._connect_saved_aware(ssid, saved),
+            on_error=lambda _err: self._run_connect(ssid, ""),
+            parent=self,
+        )
+
+    def _connect_saved_aware(self, ssid: str, saved_ssids: set[str]) -> None:
+        if ssid in saved_ssids:
             self._run("connect", ["con", "up", ssid])
             return
+        self._run_connect(ssid, "")
 
+    def _run_connect(self, ssid: str, password: str) -> None:
         args = ["dev", "wifi", "connect", ssid]
         if password:
             args += ["password", password]

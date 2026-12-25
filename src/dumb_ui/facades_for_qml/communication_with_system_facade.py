@@ -1,10 +1,13 @@
 from pathlib import Path
-from PySide6.QtCore import QObject, Property, Signal, Slot, QStandardPaths
-from communication_with_system.audio import GetAudio
-from communication_with_system.brightness import GetBrightness
-from communication_with_system.wifi.wifi import GetWifi
-from communication_with_system.power_controller import PowerController
-from communication_with_system.terminal import start_terminal
+
+from PySide6.QtCore import Property, QObject, QStandardPaths, Signal, Slot
+
+from dumb_ui.communication_with_system.audio import GetAudio
+from dumb_ui.communication_with_system.brightness import GetBrightness
+from dumb_ui.communication_with_system.power_controller import PowerController
+from dumb_ui.communication_with_system.terminal import start_terminal
+from dumb_ui.communication_with_system.wifi.wifi import GetWifi
+
 
 class CommunicationWithSystemFacade(QObject):
     volumeChanged = Signal()

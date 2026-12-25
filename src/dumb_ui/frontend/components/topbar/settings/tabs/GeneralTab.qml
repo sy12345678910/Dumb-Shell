@@ -1,30 +1,47 @@
 import QtQuick
 import QtQuick.Layouts
-import "../../../ui_components"
+import ui_components
 import ".."
 
 SettingPage {
-    title: "Загальні налаштування"
+    title: qsTr("Загальні налаштування")
 
     SettingRow {
-        title: "Автозапуск Dumb Shell"
-        subtitle: "Запускати панель автоматично при старті сесії"
+        title: qsTr("Автозапуск Dumb Shell")
+        subtitle: qsTr("Запускати панель автоматично при старті сесії")
         DumbSwitcher { checked: true }
     }
 
     SettingRow {
-        title: "Показувати спливаючі сповіщення"
-        subtitle: "Системні повідомлення у верхньому куті"
+        title: qsTr("Показувати спливаючі сповіщення")
+        subtitle: qsTr("Системні повідомлення у верхньому куті")
         DumbSwitcher { checked: true }
     }
 
     SettingRow {
-        title: "Мова інтерфейсу"
-        DumbComboBox { model: ["Українська", "English"] }
+        title: qsTr("Мова інтерфейсу")
+        DumbComboBox {
+            id: langCombo
+            readonly property var langCodes: ["uk", "en", "de", "es"]
+            model: [
+                { label: "Українська", code: "uk" },
+                { label: "English", code: "en" },
+                { label: "Deutsch", code: "de" },
+                { label: "Español", code: "es" }
+            ]
+            textRole: "label"
+            Component.onCompleted: {
+                const idx = langCodes.indexOf(localization.locale.split("_")[0])
+                currentIndex = idx >= 0 ? idx : 0
+            }
+            onActivated: function(index) {
+                localization.setLocale(langCombo.model[index].code)
+            }
+        }
     }
 
     SettingRow {
-        title: "Домашня директорія"
+        title: qsTr("Домашня директорія")
         DumbTextField { text: "/home/sashayuvko2"; Layout.preferredWidth: 190 }
     }
 
@@ -33,7 +50,7 @@ SettingPage {
     RowLayout {
         Layout.fillWidth: true
         Item { Layout.fillWidth: true }
-        DumbButton { text: "Скасувати" }
-        DumbButton { text: "Зберегти"; isPrimary: true }
+        DumbButton { text: qsTr("Скасувати") }
+        DumbButton { text: qsTr("Зберегти"); isPrimary: true }
     }
 }
