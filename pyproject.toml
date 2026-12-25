@@ -3,11 +3,22 @@ name = "dumb-shell"
 version = "0.1.0"
 description = "AI-driven shell and Wayland overlay powered by QML and Pydantic AI"
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.12,<3.14"
 authors = [
     { name = "sashayuvko2" }
 ]
 keywords = ["linux", "desktop-environment", "qml", "pyside6", "ai", "wayland", "pydantic-ai"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Desktop Environment",
+]
 
 dependencies = [
     "pyside6>=6.8.0",
@@ -17,6 +28,10 @@ dependencies = [
     "aiosqlite>=0.22.1",
     "pydantic-ai>=2.83.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/sy12345678910/Dumb-Shell/tree/main"
+Issues = "https://github.com/sy12345678910/Dumb-Shell/tree/main"
 
 [project.optional-dependencies]
 dev = [
@@ -50,11 +65,18 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "TID"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["dumb_ui", "dumb_core", "dumb_db", "shared"]
+
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"PySide6".msg = "UI framework PySide6 is strictly forbidden inside dumb_core and dumb_shared."
+"PySide6".msg = "UI framework PySide6 is strictly forbidden inside dumb_core, dumb_db, and shared."
+"pydantic_ai".msg = "AI runtime pydantic_ai is restricted to dumb_core; communicate via D-Bus."
+"aiosqlite".msg = "Direct SQLite access via aiosqlite is restricted to dumb_db; communicate via D-Bus."
 
 [tool.ruff.lint.per-file-ignores]
 "src/dumb_ui/**" = ["TID251"]
+"src/dumb_core/**" = ["TID251"]
+"src/dumb_db/**" = ["TID251"]
 "tests/**" = ["TID251"]
 
 [tool.pytest.ini_options]

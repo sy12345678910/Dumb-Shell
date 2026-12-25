@@ -1,0 +1,5 @@
+Sandboxed Third-Party Plugins: Isolated execution of external plugins and MCP servers via `bwrap` (Bubblewrap).
+Settings for TopBar: Create a new settings for TopBar, which help hide and change position.
+Wayland Compositor IPC: Native window management integration (`Hyprland` / `Sway` / `Labwc`) and slide-out App Drawer.
+Action Undo Stack: Revert recent system modifications made by the assistant.
+App Panel: Create a new panel, where you can see runable applications and see all apps.  
