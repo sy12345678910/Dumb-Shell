@@ -35,7 +35,7 @@ Item {
             Layout.bottomMargin: 8
             spacing: 4
 
-            DumbMarkdownText {
+            DumbLabel {
                 visible: root.messageRole !== "user"
                 text: root.modelName
                 color: Theme.textSecondary

@@ -16,22 +16,11 @@ QtObject {
     property color accent: isDark ? "#58A6FF" : "#2563EB"
     property color accentHover: isDark ? "#79C0FF" : "#1D4ED8"
 
-    readonly property var accentPresets: ({
-        "blue": { light: "#2563EB", dark: "#58A6FF", hoverLight: "#1D4ED8", hoverDark: "#79C0FF" },
-        "dark_blue": { light: "#1F6FEB", dark: "#1F6FEB", hoverLight: "#3B82F6", hoverDark: "#3B82F6" },
-        "crimson": { light: "#DC2626", dark: "#DA3633", hoverLight: "#B91C1C", hoverDark: "#F85149" },
-        "orange": { light: "#D97706", dark: "#D29922", hoverLight: "#B45309", hoverDark: "#E3B341" },
-        "emerald": { light: "#059669", dark: "#238636", hoverLight: "#047857", hoverDark: "#2EA043" },
-        "pink": { light: "#DB2777", dark: "#DB61A2", hoverLight: "#BE185D", hoverDark: "#EE69AC" },
-        "purple": { light: "#7C3AED", dark: "#8957E5", hoverLight: "#6D28D9", hoverDark: "#A371F7" },
-        "teal": { light: "#0D9488", dark: "#1F6FEB", hoverLight: "#0F766E", hoverDark: "#388BFD" }
-    })
-
-    function applyAccentPreset(presetName) {
-        if (accentPresets[presetName]) {
-            accent = isDark ? accentPresets[presetName].dark : accentPresets[presetName].light
-            accentHover = isDark ? accentPresets[presetName].hoverDark : accentPresets[presetName].hoverLight
-        }
+    function applyAccentPreset(colors) {
+        if (!colors)
+            return
+        accent = isDark ? colors[1] : colors[0]
+        accentHover = isDark ? colors[3] : colors[2]
     }
 
     function scaledFont(baseSize) {

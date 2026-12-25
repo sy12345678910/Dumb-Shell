@@ -94,7 +94,7 @@ def test_settings_facade_schema_memento_and_persistence(tmp_path) -> None:
         "temperature",
         "history_limit",
     ]
-    assert all(isinstance(v, list) and len(v) == 2 for v in facade.accentPresets.values())
+    assert all(isinstance(v, list) and len(v) == 4 for v in facade.accentPresets.values())
 
     facade.setValue("accent_preset", "purple")
     facade.setValue("is_dark", False)

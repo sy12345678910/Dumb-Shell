@@ -1,6 +1,7 @@
 import asyncio
 import os
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from dbus_fast.aio import MessageBus
@@ -31,10 +32,6 @@ _MEMORY_LIST = TypeAdapter(list[MemoryEntrySchema])
 ChatStorageFactory = Callable[[], ChatStorageFacade]
 
 
-def _default_chat_storage() -> ChatStorageFacade:
-    return ChatStorageFacade()
-
-
 class DbInterface(ServiceInterface):
     """D-Bus facade exposing chat storage and snapshot operations over JSON."""
 
@@ -44,8 +41,32 @@ class DbInterface(ServiceInterface):
         snapshot_dir: str | os.PathLike[str] | None = None,
     ) -> None:
         super().__init__(DBUS_DB_INTERFACE_NAME)
-        self._chat_storage_factory = chat_storage_factory or _default_chat_storage
+        self._chat_storage_factory = chat_storage_factory
+        self._shared_storage: ChatStorageFacade | None = None
+        self._db_lock = asyncio.Lock()
         self._snapshot_dir = snapshot_dir
+
+    @asynccontextmanager
+    async def _chat_storage(self) -> AsyncIterator[ChatStorageFacade]:
+        """Yield a ChatStorageFacade for one D-Bus call.
+
+        With an injected factory (tests) each call gets a fresh facade used
+        as a context manager. In production a single shared facade keeps one
+        SQLite connection open for the daemon's lifetime; `_db_lock`
+        serializes access so concurrent calls cannot interleave transactions.
+        """
+        if self._chat_storage_factory is not None:
+            async with self._chat_storage_factory() as storage:
+                yield storage
+            return
+        if self._shared_storage is None:
+            self._shared_storage = ChatStorageFacade()
+        yield self._shared_storage
+
+    async def aclose(self) -> None:
+        if self._shared_storage is not None:
+            await self._shared_storage.close()
+            self._shared_storage = None
 
     def _snapshots(self) -> SnapshotStorageFacade:
         if self._snapshot_dir is None:
@@ -59,7 +80,7 @@ class DbInterface(ServiceInterface):
     @method()
     async def CreateChat(self, request_json: DBusStr) -> DBusStr:
         request = ChatCreateRequest.model_validate_json(request_json)
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             session_id = await storage.create_chat(
                 request.session_id, request.title, request.model_name
             )
@@ -70,20 +91,20 @@ class DbInterface(ServiceInterface):
 
     @method()
     async def GetChat(self, session_id: DBusStr) -> DBusStr:
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             session = await storage.get_chat(session_id)
         return session.model_dump_json() if session is not None else ""
 
     @method()
     async def ListChats(self) -> DBusStr:
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             sessions = await storage.list_chats()
         return _SESSION_LIST.dump_json(sessions).decode()
 
     @method()
     async def UpdateChat(self, request_json: DBusStr) -> DBusBool:
         request = ChatUpdateRequest.model_validate_json(request_json)
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             return await storage.update_chat(
                 request.session_id, title=request.title, model_name=request.model_name
             )
@@ -91,42 +112,42 @@ class DbInterface(ServiceInterface):
     @method()
     async def AddMessage(self, message_json: DBusStr) -> DBusStr:
         message = ChatMessageSchema.model_validate_json(message_json)
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             saved = await storage.add_message(message)
         return saved.model_dump_json()
 
     @method()
     async def GetMessages(self, session_id: DBusStr) -> DBusStr:
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             messages = await storage.get_messages(session_id)
         return _MESSAGE_LIST.dump_json(messages).decode()
 
     @method()
     async def DeleteChat(self, session_id: DBusStr) -> DBusBool:
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             return await storage.delete_chat(session_id)
 
     @method()
     async def ChatExists(self, session_id: DBusStr) -> DBusBool:
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             return await storage.chat_exists(session_id)
 
     @method()
     async def AddMemory(self, memory_json: DBusStr) -> DBusStr:
         entry = MemoryEntrySchema.model_validate_json(memory_json)
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             saved = await storage.add_memory(entry)
         return saved.model_dump_json()
 
     @method()
     async def ListMemories(self) -> DBusStr:
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             entries = await storage.list_memories()
         return _MEMORY_LIST.dump_json(entries).decode()
 
     @method()
     async def DeleteMemory(self, memory_id: DBusInt) -> DBusBool:
-        async with self._chat_storage_factory() as storage:
+        async with self._db_lock, self._chat_storage() as storage:
             return await storage.delete_memory(memory_id)
 
     @method()
@@ -177,6 +198,7 @@ class DbServer:
 
     async def stop(self) -> None:
         self._stop_event.set()
+        await self.interface.aclose()
         if self._bus is not None:
             self._bus.disconnect()
             self._bus = None

@@ -68,10 +68,7 @@ RowLayout {
 
         contentItem: IconImage {
             anchors.centerIn: parent
-            source: Qt.resolvedUrl(root.isRunning
-                ? "../../icons/stop.svg"
-                : "../../icons/send.svg"
-                )
+            source: Theme.icon(root.isRunning ? "stop" : "send")
             sourceSize.width: 24
             sourceSize.height: 24
             width: 16

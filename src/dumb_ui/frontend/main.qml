@@ -20,14 +20,14 @@ Window {
         Theme.isDark = settingsFacade.isDark
         Theme.fontScale = settingsFacade.fontScale
         Theme.fontFamily = settingsFacade.fontFamily
-        Theme.applyAccentPreset(settingsFacade.accentPreset)
+        Theme.applyAccentPreset(settingsFacade.accentPresets[settingsFacade.accentPreset])
         localization.setLocale(settingsFacade.language)
         settingsFacade.accentPresetChanged.connect(function(preset) {
-            Theme.applyAccentPreset(preset)
+            Theme.applyAccentPreset(settingsFacade.accentPresets[preset])
         })
         settingsFacade.isDarkChanged.connect(function() {
             Theme.isDark = settingsFacade.isDark
-            Theme.applyAccentPreset(settingsFacade.accentPreset)
+            Theme.applyAccentPreset(settingsFacade.accentPresets[settingsFacade.accentPreset])
         })
         settingsFacade.fontScaleChanged.connect(function() {
             Theme.fontScale = settingsFacade.fontScale
@@ -39,8 +39,6 @@ Window {
             localization.setLocale(lang)
         })
     }
-
-    property string outputText: ""
 
     Rectangle {
         anchors.fill: parent

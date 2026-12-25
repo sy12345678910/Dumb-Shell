@@ -3,6 +3,4 @@ ChatHistoryView 1.0 ChatHistoryView.qml
 ActiveChatView 1.0 ActiveChatView.qml
 SessionCard 1.0 SessionCard.qml
 MessageBubble 1.0 MessageBubble.qml
-ChatMessageItem 1.0 ChatMessageItem.qml
-ChatSessionItem 1.0 ChatSessionItem.qml
 ApprovalDialog 1.0 ApprovalDialog.qml

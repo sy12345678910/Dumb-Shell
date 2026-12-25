@@ -32,9 +32,10 @@ def _render_dict(data: dict) -> str:
     return "\n".join(lines)
 
 
-def _clean_raw_dicts(text: str) -> str:
-    """Replace raw dict literals (``{'key': value}`` / ``{"key": "value"}``)
-    echoed by the model with readable ``key: value`` lines."""
+_FENCE_PREFIXES = ("```", "~~~")
+
+
+def _clean_dict_literals(text: str) -> str:
     out: list[str] = []
     pos = 0
     while True:
@@ -62,6 +63,34 @@ def _clean_raw_dicts(text: str) -> str:
         out.append(_render_dict(parsed) if parsed is not None else candidate)
         pos = end + 1
     return "".join(out)
+
+
+def _clean_raw_dicts(text: str) -> str:
+    """Replace raw dict literals (``{'key': value}`` / ``{"key": "value"}``)
+    echoed by the model with readable ``key: value`` lines.
+
+    Fenced code blocks (``` / ~~~) are left untouched so legitimate
+    JSON/dict examples in answers are not mangled.
+    """
+    parts: list[str] = []
+    buffer: list[str] = []
+    in_fence = False
+
+    def flush() -> None:
+        if buffer:
+            segment = "".join(buffer)
+            parts.append(segment if in_fence else _clean_dict_literals(segment))
+            buffer.clear()
+
+    for line in text.splitlines(keepends=True):
+        if line.lstrip().startswith(_FENCE_PREFIXES):
+            flush()
+            in_fence = not in_fence
+            parts.append(line)
+            continue
+        buffer.append(line)
+    flush()
+    return "".join(parts)
 
 
 def _collapse_blank_lines(text: str) -> str:

@@ -2,6 +2,7 @@ import asyncio
 import importlib.util
 import inspect
 import json
+import logging
 import os
 import urllib.request
 from collections.abc import Callable
@@ -16,6 +17,8 @@ from dumb_core.long_term_memory import LongTermMemory
 
 EngineCallback = Callable[[str, dict[str, Any], str], Any]
 ProgressReporter = Callable[[str, str], Any]
+
+logger = logging.getLogger(__name__)
 
 SECRET_ARG_MARKERS = ("password", "secret", "token", "api_key")
 
@@ -176,6 +179,7 @@ class AgentFactory:
         try:
             data = await asyncio.to_thread(_fetch_ollama_tags, self._base_url)
         except Exception:
+            logger.exception("Failed to list Ollama models from %s", self._base_url)
             return []
         return [str(model["name"]) for model in data.get("models", []) if model.get("name")]
 

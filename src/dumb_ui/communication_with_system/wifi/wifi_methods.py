@@ -1,4 +1,7 @@
+import logging
 import subprocess
+
+logger = logging.getLogger(__name__)
 
 
 def split_nmcli_line(line: str) -> list[str]:
@@ -26,6 +29,7 @@ def query_radio_enabled() -> bool:
         out = subprocess.check_output(["nmcli", "radio", "wifi"], text=True, timeout=2)
         return out.strip() == "enabled"
     except Exception:
+        logger.exception("Failed to query nmcli radio state")
         return False
 
 
@@ -43,4 +47,5 @@ def get_saved_ssids() -> set[str]:
                 saved.add(parts[0].strip())
         return saved
     except Exception:
+        logger.exception("Failed to query saved nmcli connections")
         return set()

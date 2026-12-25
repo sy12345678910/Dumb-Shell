@@ -1,9 +1,13 @@
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from dumb_ui.async_runner import AsyncOperationRunner
 from dumb_ui.settings.service import SettingsService
+
+if TYPE_CHECKING:
+    from dumb_ui.facades_for_qml.core_facade import CoreFacade
 
 
 class SettingsFacade(QObject):
@@ -161,6 +165,7 @@ class SettingsFacade(QObject):
         self._service.reset_to_defaults()
 
     def _on_dbus_timeout_changed(self, timeout_seconds: int) -> None:
+        self.dbusTimeoutChanged.emit(timeout_seconds)
         facade = self._get_core_facade()
         if facade is not None:
             facade.setDbusTimeout(timeout_seconds)

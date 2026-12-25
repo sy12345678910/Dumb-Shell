@@ -51,12 +51,6 @@ def build_prompt_response(
                 actions.append(item)
                 if item.get("error"):
                     errors.append(str(item["error"]))
-                text = item["result"]
-                if isinstance(text, str):
-                    if text.strip():
-                        content_parts.append(text)
-                elif text is not None:
-                    content_parts.append(json.dumps(text, ensure_ascii=False, default=str))
 
     return PromptResponse(
         session_id=session_id,

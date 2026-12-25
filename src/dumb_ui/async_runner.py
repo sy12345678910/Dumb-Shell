@@ -1,5 +1,4 @@
 import asyncio
-from collections import deque
 from collections.abc import Callable, Coroutine
 from typing import Any
 
@@ -92,12 +91,6 @@ class AsyncOperationRunner(QObject):
         self._busy = False
         self._error = ""
         self._active_callbacks: set[_OperationCallback] = set()
-        self._pending_operations: deque[
-            tuple[
-                Callable[[DumbDbClient], Coroutine[Any, Any, Any]],
-                Callable[[Any], None],
-            ]
-        ] = deque()
 
     @property
     def busy(self) -> bool:
@@ -120,11 +113,7 @@ class AsyncOperationRunner(QObject):
     def _finish_operation(self, callback: _OperationCallback) -> None:
         self._active_callbacks.discard(callback)
         callback.deleteLater()
-        if self._pending_operations:
-            operation, on_success = self._pending_operations.popleft()
-            self._start_operation(operation, on_success)
-            return
-        self._set_busy(False)
+        self._set_busy(bool(self._active_callbacks))
 
     def _start_operation(
         self,
@@ -152,7 +141,4 @@ class AsyncOperationRunner(QObject):
         operation: Callable[[DumbDbClient], Coroutine[Any, Any, Any]],
         on_success: Callable[[Any], None],
     ) -> None:
-        if self._busy:
-            self._pending_operations.append((operation, on_success))
-            return
         self._start_operation(operation, on_success)

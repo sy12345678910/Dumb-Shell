@@ -12,9 +12,7 @@ Rectangle {
     property alias text: promptInput.text
     property string placeholderText: qsTr("Введіть повідомлення або команду...")
     property alias firstOptions: comboOne.model
-    // property alias secondOptions: comboTwo.model
     readonly property string firstValue: comboOne.currentText
-    // readonly property string secondValue: comboTwo.currentText
     property bool isRunning: false
 
     signal submitted(string message, string option1)

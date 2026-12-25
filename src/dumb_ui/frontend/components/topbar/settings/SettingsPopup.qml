@@ -12,12 +12,12 @@ Popup {
     padding: 1
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
-    readonly property color frameBorderColor: Theme.isDark ? "#444C56" : "#B8C0CC"
+    readonly property color frameBorderColor: Theme.border
 
     readonly property var categories: [
-        { id: "interface", name: qsTr("Інтерфейс"), icon: Theme.icon("settings") },
-        { id: "ai", name: qsTr("ШІ"), icon: Theme.icon("smart_toy") },
-        { id: "system", name: qsTr("Система"), icon: Theme.icon("terminal") }
+        { id: "interface", name: qsTr("Інтерфейс") },
+        { id: "ai", name: qsTr("ШІ") },
+        { id: "system", name: qsTr("Система") }
     ]
 
     background: Rectangle {
@@ -75,9 +75,6 @@ Popup {
             SystemTab {}
         }
     }
-
-    property int currentIndex: 0
-    Binding on currentIndex { value: sidebar.currentIndex }
 
     QtObject {
         id: sidebar

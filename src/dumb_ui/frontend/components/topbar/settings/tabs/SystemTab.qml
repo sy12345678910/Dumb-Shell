@@ -1,16 +1,15 @@
 import QtQuick
 import QtQuick.Layouts
-import themes
 import ui_components
 import ".."
 
 ColumnLayout {
     spacing: 14
 
-    DumbText {
-        text: qsTr("Система")
-        isHeader: true
-        font.pixelSize: Theme.scaledFont(16)
+    DynamicSettingsTab {
+        Layout.fillWidth: true
+        category: "system"
+        headerTitle: qsTr("Система")
     }
 
     SettingRow {

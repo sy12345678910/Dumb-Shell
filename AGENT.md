@@ -17,13 +17,18 @@ src/
 │   ├── core_endpoint.py        # Daemon entrypoint, signal handlers, wires DumbDbClient into engine
 │   ├── api_get.py              # dbus-fast server (CoreDBusServer, CoreDBusInterface) on org.dumbshell.Core
 │   ├── engine.py               # DumbCoreEngine orchestrating streaming runs, locks, stop/resume, callbacks
-│   ├── engine_mapping.py       # Maps Pydantic AI tool calls/outputs to IPC payloads & secret masking
-│   ├── collecting_methods.py   # EngineDeps, ApprovalResult, AgentFactory, load_tools_from_dir, secret markers
-│   ├── agent_config.py         # AgentConfigStore reading ('agent', 'state') snapshot from dumb-db
+│   ├── agent_factory.py        # AgentFactory, EngineDeps, ApprovalResult, @system_tool loader, secret masking
+│   ├── engine_validation.py    # Maps Pydantic AI tool calls/outputs to IPC payloads & secret masking
+│   ├── agent_config.py         # AgentConfigStore reading ('ui', 'settings') snapshot from dumb-db
 │   ├── long_term_memory.py     # LongTermMemory facade over dumb-db `memories` table
 │   ├── session_history.py      # In-memory SessionHistoryStore (last N messages per session)
 │   └── plugins/                # Pure-Python Pydantic AI tools loaded dynamically from `plugins/*.py`
-│       ├── plugins.py          # @system_tool decorator + disk, shell, sudo, CPU/RAM, process, systemd tools
+│       ├── _toolkit.py         # @system_tool decorator, bounded_file_walk, exec_capture (`_` = not a tool module)
+│       ├── shell_tools.py      # run_shell_command, run_sudo_command
+│       ├── disk_tools.py       # disk usage, file listing/search, delete_file
+│       ├── system_info_tools.py# CPU/RAM usage, process listing
+│       ├── process_tools.py    # kill_process
+│       ├── systemd_tools.py    # service status/restart
 │       └── memory_tools.py     # remember_fact, recall_memories, forget_memory
 ├── dumb_db/                    # Storage daemon process (`dumb-db`, no PySide6)
 │   ├── db_endpoint.py          # Daemon entrypoint
@@ -37,12 +42,13 @@ src/
     ├── memory_schemas.py       # MemoryEntrySchema
     ├── ipc_schemas.py          # PromptRequest, ProgressPayload, ApprovalRequestPayload, PromptResponse, Chat*Request
     ├── settings_schemas.py     # SettingsSchema (drives dynamic settings UI), SettingsMemento, ACCENT_PRESETS
-    └── snapshot_schemas.py     # Appearance/Hardware/AI/Shell/Theme/Agent schemas & SNAPSHOT_SCHEMAS registry
+    └── snapshot_schemas.py     # SNAPSHOT_SCHEMAS registry (currently only ('ui', 'settings') → SettingsSchema)
 ```
 
 ## 2. Process Separation & IPC Contracts
 
 - **`dumb-ui` (`dumb_ui.ui_endpoint:main`):** Lightweight `PySide6 + QML` desktop shell.
+  - `AsyncOperationRunner` submits storage operations concurrently on `QThreadPool` (each gets its own `DumbDbClient`); `busy` is true while any operation is in flight.
   - Exposes QML context properties: `sysFacade`, `coreFacade`, `chatFacade`, `settingsFacade`, `snapshotFacade` (legacy theme overlap — prefer `settingsFacade`), and `localization`.
   - Never import `pydantic-ai` or `aiosqlite` in `dumb_ui`.
   - Keep `facades_for_qml/` thin: delegate state, formatting, and business logic to dedicated service modules (do not grow files like `core_facade.py` with inline state/pipeline classes).
@@ -50,11 +56,14 @@ src/
   - D-Bus interface: `org.dumbshell.Core` at `/org/dumbshell/Core`.
   - Methods: `Ping`, `SendPrompt`, `Stop`, `ListModels`, `ResolveApproval`.
   - Signals: `Progress`, `ApprovalRequested`, `StreamChunk(session_id, delta)`.
+  - `DumbCoreEngine` serializes runs with a single `_run_lock`: one prompt executes at a time; a concurrent `SendPrompt` waits for the active run (bounded by the D-Bus call timeout). This is intentional for the single-user shell — do not add per-session parallelism without redesigning approvals/history/stream routing.
+  - `PromptRequest.provider` is a pydantic-ai provider prefix. `"ollama"` uses the OpenAI-compatible endpoint (`OpenAIChatModel`); any other value is forwarded to pydantic-ai as a `provider:model` string. The UI currently exposes only `ollama`.
   - Must not import `PySide6` (enforced via Ruff `TID251`).
 - **`dumb-db` (`dumb_db.db_endpoint:main`):** Single source of truth for persisted data.
   - D-Bus interface: `org.dumbshell.Db` at `/org/dumbshell/Db`.
   - Methods: `Ping`, `CreateChat`, `GetChat`, `ListChats`, `UpdateChat`, `AddMessage`, `GetMessages`, `DeleteChat`, `ChatExists`, `AddMemory`, `ListMemories`, `DeleteMemory`, `GetSnapshot`, `SaveSnapshot`, `DeleteSnapshot`, `SaveSettings`, `LoadSettings`.
   - No other process may read or write `chat.db` or snapshot JSON files directly — always go through `DumbDbClient`.
+  - `DbInterface` keeps one shared `ChatStorageFacade`/SQLite connection for the daemon's lifetime (serialized by an internal lock); tests inject `chat_storage_factory` for per-call facades.
   - Must not import `PySide6`.
 - **`shared/`:** Cross-process contracts only. Must not import `PySide6`. (Note: `pyproject.toml` currently mentions `dumb_shared` in the `TID251` message; keep the rule enforced for `shared/`.)
 
@@ -66,8 +75,7 @@ src/
   - Access pattern: `DatabaseConnection` + `ChatSessionRepository` / `MessageRepository` / `MemoryRepository` + `ChatUnitOfWork` + `ChatStorageFacade`.
 - **Snapshots (`$XDG_CONFIG_HOME/dumb_shell/snapshots/`, default `~/.config/dumb_shell/snapshots/`):**
   - One JSON file per `(owner, name)` inside `ui/` or `agent/`, written atomically via temp file + `os.replace`, validated against `SNAPSHOT_SCHEMAS`.
-  - Active snapshot keys: `("ui", "theme")`, `("ui", "shell")`, `("ui", "settings")` (`SettingsSchema`), `("agent", "state")` (`AgentSnapshotSchema`).
-  - Note on settings sync: AI settings (`default_model`, `temperature`, `history_limit`) currently live in `("ui", "settings")`, while `AgentConfigStore` reads `("agent", "state")`. Keep this in mind when modifying settings or agent config; prefer converging on a single source of truth instead of adding new duplicated keys.
+  - Only active snapshot key: `("ui", "settings")` (`SettingsSchema`). `SettingsSchema` is the single source of truth for UI *and* agent runtime config (`default_model`, `temperature`, `history_limit` are read by `AgentConfigStore` in dumb-core via `LoadSettings`).
 - **Data Modeling (`Pydantic`):**
   - Define strict `BaseModel` schemas with `model_config = ConfigDict(extra="forbid")`.
   - Keep `ChatSessionSchema`, `ChatMessageSchema`, and `MemoryEntrySchema` separated; avoid dead/duplicate alias classes.
@@ -86,7 +94,7 @@ src/
 ## 5. `dumb-core` Plugins & Security Rules
 
 - Every tool function must be decorated with `@system_tool()` (or `@system_tool(approval=True)` for destructive/privileged operations).
-- Never interpolate model/user-provided arguments into shell command strings (`sh -c` / `create_subprocess_shell`). Prefer `asyncio.create_subprocess_exec` with argument lists.
+- Prefer `asyncio.create_subprocess_exec` with argument lists. Interactive shell tools (`run_shell_command`, `run_sudo_command`) are the sanctioned exception — they exist precisely to run arbitrary commands, so they MUST keep `@system_tool(approval=True)` and must never log or return secrets (sudo password goes via `stdin` only). Do not add new shell-string tools without the same gating.
 - Never call an `@system_tool(approval=True)` tool from inside another tool (causes double approval prompts and bypass risk).
 - Always kill and reap timed-out subprocesses (`proc.kill(); await proc.wait()`).
 - Keep secret handling intact: use `SECRET_ARG_MARKERS` / `mask_secret_args`, inject `sudo` passwords exclusively via `stdin`, and never log/return secrets.
@@ -99,10 +107,22 @@ src/
 - **Directives:** Always place `pragma Singleton` or `pragma ComponentBehavior: Bound` at line 1, **before** any `import` statements.
 - **Styling:** Never hardcode hex colors outside `Theme.qml`. Use `Theme` tokens (`Theme.bg`, `Theme.surface`, `Theme.surfaceHover`, `Theme.border`, `Theme.textPrimary`, `Theme.textSecondary`, `Theme.accent`, `Theme.accentHover`, `Theme.icon(...)`). Do not reference icons missing from `src/dumb_ui/frontend/icons/`.
 - **Localization:** Wrap user-visible strings in `qsTr(...)` / `qsTranslate(...)` and keep `src/dumb_ui/frontend/i18n/{en,de,es}.ts` (and compiled `.qm`) in sync. Avoid hardcoded UI strings in Python models/presenters.
-- **Active Settings UI:** `components/topbar/settings/SettingsPopup.qml` + `DynamicSettingsTab.qml` + `tabs/{InterfaceTab,AITab,SystemTab}.qml` (driven by `SettingsSchema`). Do not add features to legacy files (`topbar/SettingsPopup.qml`, `LeftBar.qml`, `SettingPage.qml`, `tabs/GeneralTab.qml`, `tabs/AppearanceTab.qml`).
+- **Active Settings UI:** `components/topbar/settings/SettingsPopup.qml` (instantiated from `TopBar.qml` via the `settings` qmldir module) + `DynamicSettingsTab.qml` + `tabs/{InterfaceTab,AITab,SystemTab}.qml` + `controls/` — all driven by `SettingsSchema` through `settingsFacade.getSchemaFields(category)`; every control calls `setValue` + `autoSave`. The legacy popup (`topbar/SettingsPopup.qml`, `LeftBar`, `SettingPage`, `GeneralTab`, `AppearanceTab`) has been removed — do not reintroduce hardcoded settings UI.
 - **Avoid Duplicate Side Effects:** Keep `Theme` / `localization` sync bindings in one place (`main.qml` listening to `settingsFacade`), rather than duplicating imperative updates across individual tabs.
 
-## 7. Code Quality & Tooling
+## 7. Running Locally
+
+There is no launcher/autostart yet — start the daemons before the UI (order does not strictly matter, but `dumb-db` should be up before chat operations):
+
+```bash
+uv run dumb-db &
+uv run dumb-core &
+uv run dumb-ui
+```
+
+If a daemon is not running, D-Bus calls block until the call timeout — check `busctl --user list | grep dumbshell` when something hangs.
+
+## 8. Code Quality & Tooling
 
 - Python `>=3.12,<3.14` with modern type annotations (`| None`, `list[...]`, `dict[...]`, PEP 695 generics where appropriate).
 - Do not use `@staticmethod` in new code (avoid copying legacy usages in `core_facade.py` and `dumb_db/snapshots/`).

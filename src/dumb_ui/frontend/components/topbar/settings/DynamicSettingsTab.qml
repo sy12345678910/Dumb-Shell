@@ -15,9 +15,9 @@ ColumnLayout {
     function applySideEffects(key, val) {
         if (key === "is_dark") {
             Theme.isDark = val
-            Theme.applyAccentPreset(settingsFacade.accentPreset)
+            Theme.applyAccentPreset(settingsFacade.accentPresets[settingsFacade.accentPreset])
         } else if (key === "accent_preset") {
-            Theme.applyAccentPreset(val)
+            Theme.applyAccentPreset(settingsFacade.accentPresets[val])
         } else if (key === "font_scale") {
             Theme.fontScale = val
         } else if (key === "font_family") {

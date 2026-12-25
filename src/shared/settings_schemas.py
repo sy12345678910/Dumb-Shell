@@ -137,13 +137,16 @@ class SettingsMemento:
         return SettingsSchema.model_validate_json(self._state_json)
 
 
-ACCENT_PRESETS: dict[str, tuple[str, str]] = {
-    "blue": ("#2563EB", "#58A6FF"),
-    "dark_blue": ("#1F6FEB", "#1F6FEB"),
-    "crimson": ("#DC2626", "#DA3633"),
-    "orange": ("#D97706", "#D29922"),
-    "emerald": ("#059669", "#238636"),
-    "pink": ("#DB2777", "#DB61A2"),
-    "purple": ("#7C3AED", "#8957E5"),
-    "teal": ("#0D9488", "#1F6FEB"),
+# Single source of truth for accent presets, consumed by both the Python
+# settings commands and the QML Theme via `settingsFacade.accentPresets`.
+# Tuple layout: (light, dark, hover_light, hover_dark).
+ACCENT_PRESETS: dict[str, tuple[str, str, str, str]] = {
+    "blue": ("#2563EB", "#58A6FF", "#1D4ED8", "#79C0FF"),
+    "dark_blue": ("#1F6FEB", "#1F6FEB", "#3B82F6", "#3B82F6"),
+    "crimson": ("#DC2626", "#DA3633", "#B91C1C", "#F85149"),
+    "orange": ("#D97706", "#D29922", "#B45309", "#E3B341"),
+    "emerald": ("#059669", "#238636", "#047857", "#2EA043"),
+    "pink": ("#DB2777", "#DB61A2", "#BE185D", "#EE69AC"),
+    "purple": ("#7C3AED", "#8957E5", "#6D28D9", "#A371F7"),
+    "teal": ("#0D9488", "#14D3A2", "#0F766E", "#5EEAD4"),
 }

@@ -44,7 +44,6 @@ def test_set_setting_value_updates_and_tracks_change() -> None:
 
     assert command.changed is True
     assert updated.font_scale == 1.2
-    assert command.undo() is current
 
 
 def test_set_setting_value_noop_cases() -> None:

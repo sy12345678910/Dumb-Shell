@@ -27,8 +27,8 @@ async def get_service_status(
 
 @system_tool(approval=True)
 async def restart_service(ctx: RunContext[EngineDeps], service_name: str) -> dict[str, Any]:
-    """Restart a systemd service.
-    Example: service_name='nginx'. Requires sudo privileges."""
+    """Restart a systemd service (requires privileges for system units).
+    Example: service_name='nginx'."""
     result = await exec_capture(["systemctl", "restart", service_name], timeout=30.0)
     return {
         "service": service_name,

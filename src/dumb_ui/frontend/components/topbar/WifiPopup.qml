@@ -21,7 +21,7 @@ ShellPopup {
         RowLayout {
             Layout.fillWidth: true
             IconImage {
-                source: Qt.resolvedUrl("../../icons/wifi.svg")
+                source: Theme.icon("wifi")
                 width: 16; height: 16
                 color: sysFacade.wifiEnabled ? Theme.accent : Theme.textSecondary
             }

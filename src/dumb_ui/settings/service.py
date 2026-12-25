@@ -80,15 +80,13 @@ class SettingsService(QObject):
         self._set_dirty()
 
     def save(self) -> None:
-        payload = SettingsMemento.from_settings(self._settings).restore()
-
         def on_success(saved: bool) -> None:
             if saved:
                 self._memento = None
                 self._dirty = False
                 self.dirtyChanged.emit()
 
-        self._runner.submit(lambda client: client.save_settings(payload), on_success)
+        self._runner.submit(lambda client: client.save_settings(self._settings), on_success)
 
     def cancel(self) -> None:
         if self._memento is None:
@@ -135,9 +133,12 @@ class SettingsService(QObject):
         self.fontFamilyChanged.emit()
         self.accentPresetChanged.emit(self._settings.accent_preset)
         self.languageChanged.emit(self._settings.language)
+        self.dbusTimeoutChanged.emit(self._settings.dbus_timeout_seconds)
 
     def _load_settings(self) -> None:
         def on_success(settings: SettingsSchema) -> None:
+            if self._dirty:
+                return
             self._settings = settings
             self._memento = SettingsMemento.from_settings(settings)
             self._dirty = False

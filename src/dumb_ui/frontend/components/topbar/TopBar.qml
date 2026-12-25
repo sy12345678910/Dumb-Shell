@@ -7,7 +7,6 @@ Row {
     id: root
     spacing: 6
 
-    property string lastResponse: ""
     DateTimeWidget {
         id: dateTime
         onClicked: calendarPopup.visible ? calendarPopup.close() : calendarPopup.open()
@@ -20,12 +19,12 @@ Row {
     }
 
     TopBarButton {
-        iconPath: "../../icons/terminal.svg"
+        iconPath: Theme.icon("terminal")
         onClicked: sysFacade.startTerminalAt(sysFacade.homePath)
     }
 
     TopBarButton {
-        iconPath: Theme.isDark ? "../../icons/dark_mode.svg" : "../../icons/light_mode.svg"
+        iconPath: Theme.icon(Theme.isDark ? "dark_mode" : "light_mode")
         iconRotation: Theme.isDark ? 0 : 180
         onClicked: {
             var isDark = !Theme.isDark
@@ -37,7 +36,7 @@ Row {
 
     TopBarButton {
         id: settingsBtn 
-        iconPath: "../../icons/settings.svg"
+        iconPath: Theme.icon("settings")
         onClicked: settingsPopup.visible ? settingsPopup.close() : settingsPopup.open()
         
         SettingsPopup {
@@ -50,7 +49,7 @@ Row {
 
     TopBarButton {
         id: brightnessBtn
-        iconPath: "../../icons/brightness.svg"
+        iconPath: Theme.icon("brightness")
         labelText: sysFacade.brightness + "%"
         onClicked: brightnessPopup.open()
 
@@ -59,7 +58,7 @@ Row {
             y: brightnessBtn.height + 6
             x: brightnessBtn.width - width
             title: qsTr("Яскравість")
-            iconPath: "../../icons/brightness.svg"
+            iconPath: Theme.icon("brightness")
             from: 5
             to: 100
             value: sysFacade.brightness
@@ -71,9 +70,11 @@ Row {
 
     TopBarButton {
         id: volumeBtn
-        iconPath: (sysFacade.muted || sysFacade.volume === 0)
-            ? "../../icons/volume_off.svg"
-            : (sysFacade.volume < 50 ? "../../icons/volume_low.svg" : "../../icons/volume_hight.svg")
+        iconPath: Theme.icon(
+            (sysFacade.muted || sysFacade.volume === 0)
+                ? "volume_off"
+                : (sysFacade.volume < 50 ? "volume_low" : "volume_hight")
+        )
         labelText: sysFacade.volume + "%"
         onClicked: volumePopup.open()
 
@@ -86,7 +87,7 @@ Row {
 
     TopBarButton {
         id: wifiBtn
-        iconPath: "../../icons/wifi.svg"
+        iconPath: Theme.icon("wifi")
         labelText: sysFacade.wifiEnabled ? "Wi-Fi" : qsTr("Wi-Fi вимк.")
         onClicked: wifiPopup.open()
 
@@ -99,7 +100,7 @@ Row {
 
     TopBarButton {
         id: powerBtn
-        iconPath: "../../icons/power.svg"
+        iconPath: Theme.icon("power")
         onClicked: powerPopup.open()
 
         PowerPopup {

@@ -8,9 +8,9 @@ class ActivityPresenter:
         stage = payload.stage.lower().rsplit(".", maxsplit=1)[-1]
         message = payload.message
         if stage == "started":
-            return "Agent is proccesing task"
+            return message or "Agent is processing task"
         if stage == "completed":
-            return "Agent finished"
+            return message or "Agent finished"
         if stage in {"failed", "error"}:
             return f"Error: {message}" if message else "Error"
         return message or "Agent is executing action"

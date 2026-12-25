@@ -1,9 +1,12 @@
+import logging
 import subprocess
 from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, QObject
 
 from dumb_ui.communication_with_system.data_from_system import GetDataFromSystem
+
+logger = logging.getLogger(__name__)
 
 
 def _find_backlight_dir() -> Path | None:
@@ -18,6 +21,7 @@ def _read_int(path: Path, default: int) -> int:
     try:
         return int(path.read_text().strip())
     except Exception:
+        logger.debug("Failed to read %s, using default %s", path, default)
         return default
 
 

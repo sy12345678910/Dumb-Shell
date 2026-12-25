@@ -66,6 +66,3 @@ class SetSettingValueCommand(SettingsCommand[SettingsSchema]):
 
         self.changed = True
         return SettingsSchema.model_validate(data)
-
-    def undo(self) -> SettingsSchema:
-        return self._previous
