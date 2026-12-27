@@ -7,9 +7,9 @@ from fake_wm import serve_unix
 
 from dumb_system.wm.hyprland import HyprlandAdapter
 from dumb_system.wm.parsers.hyprland_parser import (
-    parse_event_line,
     parse_active_window,
     parse_clients,
+    parse_event_line,
     parse_workspaces,
 )
 

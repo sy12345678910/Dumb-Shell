@@ -8,26 +8,17 @@ _DESKTOPS = [(0, "uuid-1", "1"), (1, "uuid-2", "web")]
 _CURRENT = "uuid-1"
 
 
-class FakeKwin(KwinAdapter):
-    """KwinAdapter with _call/_run_query replaced by in-memory fakes."""
+class FakeBridge:
+    """KwinBridge stand-in: records calls, returns canned data."""
 
     def __init__(self, windows=None, active=None):
-        super().__init__()
         self.calls: list[tuple[str, list]] = []
-        self.js_scripts: list[str] = []
+        self.scripts: list[tuple[str, dict]] = []
         self._windows_payload = windows or []
         self._active_payload = active
         self.action_result = "ok"
 
-    def _render(self, template: str) -> str:
-        return template % {
-            "dest": ":1.1",
-            "path": "/KWinCallback",
-            "iface": "org.dumbshell.kwin.Callback",
-            **self._script_vars,
-        }
-
-    async def _call(self, path, interface, member, signature, body):
+    async def call(self, path, interface, member, signature, body):
         self.calls.append((member, body))
         if member == "desktops":
             return list(_DESKTOPS)
@@ -37,18 +28,21 @@ class FakeKwin(KwinAdapter):
             return None
         raise RuntimeError(f"unexpected call {member}")
 
-    async def _run_query(self, template: str):
-        self.js_scripts.append(self._render(template))
-        if 'var op = ' in template:
+    async def run_script(self, name, **script_vars):
+        self.scripts.append((name, script_vars))
+        if name == "window_action.js":
             return self.action_result
-        if "var out = []" in template:
+        if name == "query_windows.js":
             return self._windows_payload
-        return self._active_payload
+        if name == "active_window.js":
+            return self._active_payload
+        raise RuntimeError(f"unexpected script {name}")
 
 
 @pytest.fixture
 def fake_kwin():
-    return FakeKwin(
+    adapter = KwinAdapter()
+    adapter._bridge = FakeBridge(
         windows=[
             {
                 "id": "win-1",
@@ -76,6 +70,7 @@ def fake_kwin():
             "is_fullscreen": False,
         },
     )
+    return adapter
 
 
 @pytest.mark.asyncio
@@ -87,7 +82,7 @@ async def test_get_windows_maps_desktop_uuid_to_workspace_id(fake_kwin) -> None:
     assert windows[0].is_focused is True
     assert windows[1].workspace_id == 1
     assert windows[1].is_fullscreen is True
-    assert "callDBus" in fake_kwin.js_scripts[0]
+    assert fake_kwin._bridge.scripts[0][0] == "query_windows.js"
 
 
 @pytest.mark.asyncio
@@ -96,6 +91,7 @@ async def test_get_active_window(fake_kwin) -> None:
     assert window is not None
     assert window.id == "win-1"
     assert window.workspace_id == 2
+    assert fake_kwin._bridge.scripts[-1][0] == "active_window.js"
 
 
 @pytest.mark.asyncio
@@ -111,42 +107,40 @@ async def test_get_workspaces_counts_and_active(fake_kwin) -> None:
 async def test_switch_workspace_uses_desktop_uuid(fake_kwin) -> None:
     assert await fake_kwin.switch_workspace(2) is True
     assert await fake_kwin.switch_workspace(9) is False
-    set_current = [c for c in fake_kwin.calls if c[0] == "setCurrent"]
+    set_current = [c for c in fake_kwin._bridge.calls if c[0] == "setCurrent"]
     assert set_current == [("setCurrent", ["uuid-2"])]
 
 
 @pytest.mark.asyncio
-async def test_focus_window_renders_action_script(fake_kwin) -> None:
+async def test_focus_window_runs_action_script(fake_kwin) -> None:
     assert await fake_kwin.focus_window("win-1") is True
-    script = fake_kwin.js_scripts[-1]
-    assert 'var wid = "win-1"' in script
-    assert 'var op = "focus"' in script
+    name, vars_ = fake_kwin._bridge.scripts[-1]
+    assert name == "window_action.js"
+    assert vars_ == {"wid": "win-1", "op": "focus", "arg": ""}
 
 
 @pytest.mark.asyncio
 async def test_move_window_to_workspace_passes_desktop_uuid(fake_kwin) -> None:
     assert await fake_kwin.move_window_to_workspace("win-2", 2) is True
-    script = fake_kwin.js_scripts[-1]
-    assert 'var wid = "win-2"' in script
-    assert 'var op = "move"' in script
-    assert 'var arg = "uuid-2"' in script
+    _, vars_ = fake_kwin._bridge.scripts[-1]
+    assert vars_ == {"wid": "win-2", "op": "move", "arg": "uuid-2"}
     assert await fake_kwin.move_window_to_workspace("win-2", 9) is False
 
 
 @pytest.mark.asyncio
 async def test_fullscreen_and_close(fake_kwin) -> None:
     assert await fake_kwin.toggle_fullscreen("win-2") is True
-    assert 'var op = "fullscreen"' in fake_kwin.js_scripts[-1]
-    assert 'var wid = "win-2"' in fake_kwin.js_scripts[-1]
+    assert fake_kwin._bridge.scripts[-1][1]["op"] == "fullscreen"
+    assert fake_kwin._bridge.scripts[-1][1]["wid"] == "win-2"
 
     assert await fake_kwin.toggle_fullscreen() is True
-    assert 'var wid = ""' in fake_kwin.js_scripts[-1]
+    assert fake_kwin._bridge.scripts[-1][1]["wid"] == ""
 
     assert await fake_kwin.close_window("win-1") is True
-    assert 'var op = "close"' in fake_kwin.js_scripts[-1]
+    assert fake_kwin._bridge.scripts[-1][1]["op"] == "close"
 
 
 @pytest.mark.asyncio
 async def test_action_failure_returns_false(fake_kwin) -> None:
-    fake_kwin.action_result = None
+    fake_kwin._bridge.action_result = None
     assert await fake_kwin.close_window("win-1") is False

@@ -77,10 +77,15 @@ class BaseWmAdapter(ABC):
             await writer.wait_closed()
 
     @staticmethod
-    async def _stream_socket_lines(socket_path: str) -> AsyncIterator[str]:
-        """Yield decoded UTF-8 lines continuously from a UNIX event socket."""
+    async def _stream_socket_lines(
+        socket_path: str, payload: bytes | None = None
+    ) -> AsyncIterator[str]:
+        """Yield decoded UTF-8 lines from a UNIX socket, optionally after writing `payload`."""
         reader, writer = await asyncio.open_unix_connection(socket_path)
         try:
+            if payload is not None:
+                writer.write(payload)
+                await writer.drain()
             while not reader.at_eof():
                 line = await reader.readline()
                 if not line:

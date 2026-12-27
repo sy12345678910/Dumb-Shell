@@ -1,7 +1,7 @@
-"""i3 IPC adapter implementing the binary 'i3-ipc' protocol over a UNIX socket.
+"""i3/Sway adapter over the binary 'i3-ipc' UNIX socket protocol.
 
-Sway speaks the same protocol; `SwayWmAdapter` only changes socket discovery
-and the workspace command syntax.
+Protocol packing and tree/event parsing live in `wm/parsers/sway_parser.py`;
+`SwayWmAdapter` only changes socket discovery and workspace syntax.
 """
 
 import asyncio
@@ -9,125 +9,24 @@ import glob
 import json
 import logging
 import os
-import struct
-import sys
 from pathlib import Path
 
 from dumb_system.wm.base_wm import BaseWmAdapter, WmEventCallback
-from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
+from dumb_system.wm.parsers.sway_parser import (
+    HEADER_SIZE,
+    SUBSCRIBE_EVENTS,
+    TYPE_COMMAND,
+    TYPE_GET_TREE,
+    TYPE_GET_WORKSPACES,
+    TYPE_SUBSCRIBE,
+    decode_header,
+    encode_message,
+    event_from_message,
+    parse_tree,
+)
+from shared.wm_schemas import WindowSchema, WorkspaceSchema
 
 logger = logging.getLogger(__name__)
-
-_MAGIC = b"i3-ipc"
-_END = "<" if sys.byteorder == "little" else ">"
-_HEADER = struct.Struct(f"{_END}6sII")
-
-TYPE_COMMAND = 0
-TYPE_GET_WORKSPACES = 1
-TYPE_SUBSCRIBE = 2
-TYPE_GET_TREE = 4
-
-EVENT_WINDOW = 0
-EVENT_WORKSPACE = 1
-EVENT_OUTPUT = 2
-EVENT_MODE = 3
-EVENT_BINDING = 4
-EVENT_TICK = 5
-_EVENT_NAMES = {
-    EVENT_WINDOW: "window",
-    EVENT_WORKSPACE: "workspace",
-    EVENT_OUTPUT: "output",
-    EVENT_MODE: "mode",
-    EVENT_BINDING: "binding",
-    EVENT_TICK: "tick",
-}
-
-_SUBSCRIBE_EVENTS = ["window", "workspace", "output", "mode", "binding", "tick"]
-
-
-def encode_message(msg_type: int, payload: bytes = b"") -> bytes:
-    return _HEADER.pack(_MAGIC, len(payload), msg_type) + payload
-
-
-def decode_header(header: bytes) -> tuple[int, int]:
-    magic, length, msg_type = _HEADER.unpack(header)
-    if magic != _MAGIC:
-        raise ValueError("Invalid i3-ipc magic")
-    return msg_type, length
-
-
-def parse_tree(data: dict) -> tuple[list[WorkspaceSchema], list[WindowSchema]]:
-    """Walk an i3 GET_TREE reply into workspaces (with window counts) and windows."""
-    workspaces: dict[int, WorkspaceSchema] = {}
-    windows: list[WindowSchema] = []
-
-    def visit(node: dict, workspace_num: int | None) -> None:
-        node_type = node.get("type")
-        if node_type == "workspace":
-            num = node.get("num")
-            if isinstance(num, int):
-                workspace_num = num
-                workspaces.setdefault(
-                    num,
-                    WorkspaceSchema(
-                        id=num,
-                        name=str(node.get("name", num)),
-                        is_active=bool(node.get("focused")),
-                    ),
-                )
-        props = node.get("window_properties") or {}
-        is_window = (
-            node.get("window") is not None
-            or bool(node.get("app_id"))
-            or bool(props.get("class"))
-            or bool(props.get("instance"))
-        )
-        if is_window and workspace_num is not None:
-            windows.append(
-                WindowSchema(
-                    id=str(node.get("id", "")),
-                    app_id=(
-                        node.get("app_id")
-                        or props.get("class")
-                        or props.get("instance")
-                        or ""
-                    ),
-                    title=props.get("title") or str(node.get("name", "")),
-                    workspace_id=workspace_num,
-                    is_focused=bool(node.get("focused")),
-                    is_fullscreen=bool(node.get("fullscreen_mode")),
-                )
-            )
-        for child in node.get("nodes", []) + node.get("floating_nodes", []):
-            visit(child, workspace_num)
-
-    visit(data, None)
-    for window in windows:
-        ws = workspaces.get(window.workspace_id)
-        if ws is not None:
-            ws.window_count += 1
-    return list(workspaces.values()), windows
-
-
-def _event_from_message(msg_type: int, payload: dict) -> WmEventSchema | None:
-    name = _EVENT_NAMES.get(msg_type)
-    if name is None:
-        return None
-    workspace_id = None
-    window_id = None
-    if msg_type == EVENT_WORKSPACE:
-        current = payload.get("current") or {}
-        num = current.get("num")
-        workspace_id = num if isinstance(num, int) else None
-    elif msg_type == EVENT_WINDOW:
-        container = payload.get("container") or {}
-        window_id = str(container.get("id", "")) or None
-        change = payload.get("change")
-        if isinstance(change, str):
-            name = f"window_{change}"
-    return WmEventSchema(
-        event_type=name, workspace_id=workspace_id, window_id=window_id
-    )
 
 
 class I3WmAdapter(BaseWmAdapter):
@@ -181,7 +80,7 @@ class I3WmAdapter(BaseWmAdapter):
         try:
             writer.write(encode_message(msg_type, payload))
             await writer.drain()
-            header = await asyncio.wait_for(reader.readexactly(14), timeout=5.0)
+            header = await asyncio.wait_for(reader.readexactly(HEADER_SIZE), timeout=5.0)
             _msg_type, length = decode_header(header)
             if length == 0:
                 return b""
@@ -209,6 +108,10 @@ class I3WmAdapter(BaseWmAdapter):
             logger.debug("Invalid JSON in i3-ipc reply")
             return None
 
+    async def _tree(self) -> dict | None:
+        data = await self._get_json(TYPE_GET_TREE)
+        return data if isinstance(data, dict) else None
+
     async def get_workspaces(self) -> list[WorkspaceSchema]:
         data = await self._get_json(TYPE_GET_WORKSPACES)
         if not isinstance(data, list):
@@ -232,10 +135,6 @@ class I3WmAdapter(BaseWmAdapter):
 
     async def switch_workspace(self, workspace_id: int) -> bool:
         return await self._command(f"workspace {self._workspace_ref(workspace_id)}")
-
-    async def _tree(self) -> dict | None:
-        data = await self._get_json(TYPE_GET_TREE)
-        return data if isinstance(data, dict) else None
 
     async def get_windows(self) -> list[WindowSchema]:
         tree = await self._tree()
@@ -276,20 +175,18 @@ class I3WmAdapter(BaseWmAdapter):
             return
         try:
             writer.write(
-                encode_message(
-                    TYPE_SUBSCRIBE, json.dumps(_SUBSCRIBE_EVENTS).encode()
-                )
+                encode_message(TYPE_SUBSCRIBE, json.dumps(SUBSCRIBE_EVENTS).encode())
             )
             await writer.drain()
             while True:
-                header = await reader.readexactly(14)
+                header = await reader.readexactly(HEADER_SIZE)
                 msg_type, length = decode_header(header)
                 payload = await reader.readexactly(length) if length else b""
                 try:
                     data = json.loads(payload) if payload else {}
                 except json.JSONDecodeError:
                     continue
-                event = _event_from_message(msg_type, data)
+                event = event_from_message(msg_type, data)
                 if event is not None:
                     await self._dispatch_event(callback, event)
         except (OSError, asyncio.IncompleteReadError):

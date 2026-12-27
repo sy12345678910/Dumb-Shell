@@ -5,7 +5,12 @@ import json
 import pytest
 from fake_wm import serve_unix
 
-from dumb_system.wm.niri import NiriAdapter, _parse_event, _parse_window, _parse_workspace
+from dumb_system.wm.niri import NiriAdapter
+from dumb_system.wm.parsers.niri_parser import (
+    parse_event,
+    parse_window,
+    parse_workspace,
+)
 
 _WORKSPACES = {
     "Workspaces": [
@@ -41,9 +46,9 @@ _FOCUSED = {"FocusedWindow": _WINDOWS["Windows"][0]}
 
 
 def test_parse_workspace_uses_id_and_counts_windows() -> None:
-    windows = [_parse_window(w) for w in _WINDOWS["Windows"]]
+    windows = [parse_window(w) for w in _WINDOWS["Windows"]]
     workspaces = [
-        _parse_workspace(w, [x for x in windows if x]) for w in _WORKSPACES["Workspaces"]
+        parse_workspace(w, [x for x in windows if x]) for w in _WORKSPACES["Workspaces"]
     ]
     assert workspaces[0].id == 8
     assert workspaces[0].name == "1"
@@ -54,7 +59,7 @@ def test_parse_workspace_uses_id_and_counts_windows() -> None:
 
 
 def test_parse_window_maps_fields() -> None:
-    window = _parse_window(_WINDOWS["Windows"][1])
+    window = parse_window(_WINDOWS["Windows"][1])
     assert window is not None
     assert window.id == "12"
     assert window.app_id == "alacritty"
@@ -64,23 +69,23 @@ def test_parse_window_maps_fields() -> None:
 
 
 def test_parse_window_rejects_bad_payload() -> None:
-    assert _parse_window({"title": "no id"}) is None
+    assert parse_window({"title": "no id"}) is None
 
 
 def test_parse_event_maps_workspace_and_window_events() -> None:
-    event = _parse_event(
+    event = parse_event(
         json.dumps({"WorkspacesChanged": {"workspaces": _WORKSPACES["Workspaces"]}})
     )
     assert event is not None
     assert event.event_type == "workspace"
 
-    event = _parse_event(json.dumps({"WindowClosed": {"id": 12}}))
+    event = parse_event(json.dumps({"WindowClosed": {"id": 12}}))
     assert event is not None
     assert event.event_type == "window"
     assert event.window_id == "12"
 
-    assert _parse_event("not json") is None
-    assert _parse_event('{"A":1,"B":2}') is None
+    assert parse_event("not json") is None
+    assert parse_event('{"A":1,"B":2}') is None
 
 
 @pytest.fixture

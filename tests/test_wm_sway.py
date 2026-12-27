@@ -6,16 +6,15 @@ import json
 import pytest
 from fake_wm import i3_reply, read_i3_message, serve_unix
 
-from dumb_system.wm.sway import (
+from dumb_system.wm.parsers.sway_parser import (
     TYPE_COMMAND,
     TYPE_GET_TREE,
     TYPE_GET_WORKSPACES,
-    I3WmAdapter,
-    SwayWmAdapter,
     decode_header,
     encode_message,
     parse_tree,
 )
+from dumb_system.wm.sway import I3WmAdapter, SwayWmAdapter
 
 _TREE = {
     "nodes": [
