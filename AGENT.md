@@ -13,6 +13,18 @@ src/
 │   ├── communication_with_system/  # Event-driven hardware/OS drivers (audio, brightness, wifi/, power, terminal)
 │   ├── facades_for_qml/        # Thin QML-facing QObject facades (one module per domain)
 │   └── frontend/               # QML UI, Theme singleton, components/, icons/, i18n/ (*.ts / *.qm)
+├── dumb_system/                # Hardware daemon process (`dumb-system`, no PySide6)
+│   ├── system_endpoint.py      # Daemon entrypoint, signal handlers
+│   ├── dbus_api.py             # dbus-fast server (SystemServer, SystemInterface) on org.dumbshell.System
+│   ├── client.py               # Async dbus-fast DumbSystemClient
+│   └── hardware/               # asyncio hardware drivers (no Qt, no polling loops)
+│       ├── _proc.py            # run/spawn_detached/spawn_streaming subprocess helpers
+│       ├── audio.py            # pactl subscribe events + wpctl volume/mute (AudioController)
+│       ├── brightness.py       # sysfs backlight + `brightnessctl -m` monitor (BrightnessController)
+│       ├── power.py            # systemctl power actions (PowerController)
+│       ├── terminal.py         # terminal emulator spawn
+│       ├── manager.py          # SystemManager aggregating controllers + change callbacks
+│       └── wifi/               # nmcli-backed Wi-Fi (methods/nmcli parse, scanner, monitor, actions, service)
 ├── dumb_core/                  # Background AI daemon process (`dumb-core`, no PySide6)
 │   ├── core_endpoint.py        # Daemon entrypoint, signal handlers, wires DumbDbClient into engine
 │   ├── api_get.py              # dbus-fast server (CoreDBusServer, CoreDBusInterface) on org.dumbshell.Core
@@ -42,7 +54,8 @@ src/
     ├── memory_schemas.py       # MemoryEntrySchema
     ├── ipc_schemas.py          # PromptRequest, ProgressPayload, ApprovalRequestPayload, PromptResponse, Chat*Request
     ├── settings_schemas.py     # SettingsSchema (drives dynamic settings UI), SettingsMemento, ACCENT_PRESETS
-    └── snapshot_schemas.py     # SNAPSHOT_SCHEMAS registry (currently only ('ui', 'settings') → SettingsSchema)
+    ├── snapshot_schemas.py     # SNAPSHOT_SCHEMAS registry (currently only ('ui', 'settings') → SettingsSchema)
+    └── system_schemas.py       # AudioStateSchema, WifiNetworkSchema, WifiScanResult, WifiStatusSchema
 ```
 
 ## 2. Process Separation & IPC Contracts
@@ -52,6 +65,12 @@ src/
   - Exposes QML context properties: `sysFacade`, `coreFacade`, `chatFacade`, `settingsFacade`, `snapshotFacade` (legacy theme overlap — prefer `settingsFacade`), and `localization`.
   - Never import `pydantic-ai` or `aiosqlite` in `dumb_ui`.
   - Keep `facades_for_qml/` thin: delegate state, formatting, and business logic to dedicated service modules (do not grow files like `core_facade.py` with inline state/pipeline classes).
+- **`dumb-system` (`dumb_system.system_endpoint:main`):** Hardware daemon hosting asyncio drivers.
+  - D-Bus interface: `org.dumbshell.System` at `/org/dumbshell/System`.
+  - Methods: `Ping`, `GetAudioState`, `SetVolume`, `ToggleMute`, `GetBrightness`, `SetBrightness`, `GetWifiStatus`, `ConnectWifi`, `DisconnectWifi`, `SetWifiRadio`, `RefreshWifi`, `PowerAction`, `StartTerminal`.
+  - Signals: `AudioChanged(payload_json)`, `BrightnessChanged(value)`, `WifiChanged(payload_json)` — payloads are `shared/system_schemas.py` pydantic models serialized to JSON.
+  - `SystemManager` (`hardware/manager.py`) owns `AudioController`, `BrightnessController`, `WifiService`, `PowerController`; `SystemInterface.start()` boots them on the server loop.
+  - UI talks to it via `dumb_ui/api_client/system_adapter.py` (`SystemDBusAdapter`, QtDBus) behind `SystemFacade` (`facades_for_qml/system_facade.py`, exposed as `sysFacade`).
 - **`dumb-core` (`dumb_core.core_endpoint:main`):** Separate daemon hosting `PydanticAI` and plugins.
   - D-Bus interface: `org.dumbshell.Core` at `/org/dumbshell/Core`.
   - Methods: `Ping`, `SendPrompt`, `Stop`, `ListModels`, `ResolveApproval`.
@@ -65,7 +84,7 @@ src/
   - No other process may read or write `chat.db` or snapshot JSON files directly — always go through `DumbDbClient`.
   - `DbInterface` keeps one shared `ChatStorageFacade`/SQLite connection for the daemon's lifetime (serialized by an internal lock); tests inject `chat_storage_factory` for per-call facades.
   - Must not import `PySide6`.
-- **`shared/`:** Cross-process contracts only. Must not import `PySide6`. (Note: `pyproject.toml` currently mentions `dumb_shared` in the `TID251` message; keep the rule enforced for `shared/`.)
+- **`shared/`:** Cross-process contracts only. Must not import `PySide6`.
 
 ## 3. Storage & Schemas
 
@@ -83,13 +102,13 @@ src/
 
 ## 4. System Drivers & Async Rules
 
-- **No Polling Loops:** Never use periodic `QTimer` loops to poll hardware state. Use event-driven mechanisms (`QProcess` with `pactl subscribe` / `nmcli monitor`, `QFileSystemWatcher` for `/sys/class/backlight`, or D-Bus). Single-shot `QTimer` is allowed strictly for debouncing or post-action settling (as in `WifiMonitor` and `GetWifi`).
-- **Driver Hierarchy:**
-  - Stateful sensors/controls (`GetAudio`, `GetBrightness`, `GetWifi`) inherit from `GetDataFromSystem` (`QABCMeta`) and expose `valueChanged(int)`.
-  - Stateless action executors (`PowerController`) inherit from `QObject`.
-  - Always clean up long-lived child `QProcess` instances on `aboutToQuit` (as `BaseWifiProcess` does).
-  - Avoid blocking `subprocess.check_output` or `call_sync` with long timeouts on the Qt main thread in new code.
-- **Exposure:** Expose system interactions to QML exclusively via `CommunicationWithSystemFacade`.
+- **No Polling Loops:** Never use periodic timers to poll hardware state. Use event-driven mechanisms: `pactl subscribe` / `nmcli monitor` / `brightnessctl -m` reader tasks, or on-demand reads via D-Bus getters. Single-shot delayed refreshes are allowed strictly for debouncing/settling (audio volume settle, Wi-Fi radio wakeup, monitor debounce).
+- **Driver Hierarchy (`dumb_system/hardware/`):**
+  - Stateful controllers (`AudioController`, `BrightnessController`, `WifiService`) take an `on_change` callback and push typed pydantic payloads; `SystemManager` fans them out to D-Bus signals.
+  - Stateless executors (`PowerController`, `terminal.start_terminal`) spawn detached processes via `_proc.spawn_detached`.
+  - All subprocess work goes through `hardware/_proc.py` (`run` with timeout+reap, `spawn_detached`, `spawn_streaming`); kill and reap timed-out processes.
+  - Wi-Fi follows the `wifi/` subpackage split: `nmcli.py` (pure parsing), `methods.py` (queries), `scanner.py`, `monitor.py`, `actions.py`, `service.py` (orchestration + state).
+- **Exposure:** QML reaches hardware exclusively via `sysFacade` (`SystemFacade` → `SystemDBusAdapter` → `org.dumbshell.System`); other daemons use `DumbSystemClient`.
 
 ## 5. `dumb-core` Plugins & Security Rules
 
@@ -117,6 +136,7 @@ There is no launcher/autostart yet — start the daemons before the UI (order do
 ```bash
 uv run dumb-db &
 uv run dumb-core &
+uv run dumb-system &
 uv run dumb-ui
 ```
 

@@ -10,11 +10,11 @@ Dumb Shell pairs a native Qt Quick top bar (audio, Wi-Fi, brightness, power) wit
 
 ## Features
 
-- **Hybrid Desktop Interface:** Native QML controls for everyday hardware toggles alongside a conversational launcher for system queries and automation.
+- **Hybrid Desktop Interface:** Native QML controls for everyday hardware toggles (audio, Wi-Fi, brightness, power), clock/calendar, and schema-driven settings alongside a conversational launcher for system queries and automation.
 - **Process-Isolated Design:** UI, AI inference, and storage run as three separate D-Bus services so model latency or crashes never freeze the desktop shell.
-- **Human-in-the-Loop Execution:** Destructive or privileged actions (deleting files, killing processes, running shell commands) pause and require explicit confirmation in the UI.
-- **Cross-Session Memory:** Persists user facts in SQLite (`memories` table) with automatic context injection and dedicated tools (`remember`, `recall`, `forget`).
-- **Customizable UI:** Real-time token streaming, Markdown rendering, font scaling, theme switching, and custom accent palettes.
+- **Human-in-the-Loop Execution:** Destructive or privileged actions (`delete_file`, `kill_process`, `restart_service`, `run_shell_command`, `run_sudo_command`) pause and require explicit confirmation in the UI (with masked password input for `sudo`).
+- **Cross-Session Memory:** Persists user facts in SQLite (`memories` table in `chat.db`) with automatic, sanitized context injection and dedicated tools (`remember_fact`, `recall_memories`, `forget_memory`).
+- **Customizable UI:** Real-time token streaming, Markdown rendering, font scaling & family selection, light/dark theme switching, accent color presets, and localization (`uk`, `en`, `de`, `es`).
 
 ---
 
@@ -26,17 +26,19 @@ Dumb Shell pairs a native Qt Quick top bar (audio, Wi-Fi, brightness, power) wit
 │   (PySide6 + Qt QML)    │   org.dumbshell.Core    │   (PydanticAI + Tools)  │
 └───────────┬─────────────┘                         └───────────┬─────────────┘
             │                                                   │
-            │ D-Bus (org.dumbshell.Db)                          │ D-Bus
+            │ D-Bus (org.dumbshell.Db)                          │ D-Bus (org.dumbshell.Db)
             ▼                                                   ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                                   dumb-db                                   │
-│          Async SQLite Storage (Chats, State Snapshots, AI Memory)           │
+│                                                                             │
+│    SQLite (`chat.db`: Chats, Messages, Memory) + JSON Snapshot Files (UI)   │
+│                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - `dumb-ui`: GPU-accelerated Qt 6 / QML frontend.
-- `dumb-core`: Async agent daemon built on PydanticAI and Ollama.
-- `dumb-db`: Async SQLite service (`aiosqlite`) managing chat history, state snapshots, and long-term memory.
+- `dumb-core`: Async agent daemon built on PydanticAI and Ollama, with built-in plugins for system info, disk, processes, systemd, shell/`sudo`, and memory.
+- `dumb-db`: Async D-Bus storage service managing chat history and long-term memory in SQLite (`aiosqlite`), plus schema-validated JSON snapshot files (e.g., UI settings under `~/.config/dumb_shell/snapshots/ui/`).
 
 ---
 
@@ -47,25 +49,40 @@ Dumb Shell pairs a native Qt Quick top bar (audio, Wi-Fi, brightness, power) wit
 - Linux (Wayland or X11)
 - Python `3.12` or `3.13`
 - [uv](https://astral.sh)
-- [Ollama](https://ollama.com) running locally with a tool-calling model (e.g., `gemma4:e4b` or `qwen3.5-coder:9b`)
-
+- [Ollama](https://ollama.com) running locally with a tool-calling model (default: `gemma4:e4b`; override the endpoint with `OLLAMA_BASE_URL`, default `http://localhost:11434`)
 ### Installation
 
 ```bash
+
 git clone https://github.com/sy12345678910/Dumb-Shell.git
+
+
 cd Dumb-Shell
+
+
 uv sync
+
 ```
 
 Pull a local model with tool support:
 
 ```bash
+
 ollama pull gemma4:e4b
+
 ```
 
 ### Running
 
-> **Note:** Until the unified launcher is ready, start each service in a separate terminal tab or window.
+Start all three services with the basic launcher (`src/main.py`):
+
+```bash
+
+uv run python src/main.py
+
+```
+
+Or run each service in a separate terminal tab/window (useful for inspecting logs independently):
 
 ```bash
 # Terminal 1: Database D-Bus service
@@ -78,11 +95,15 @@ uv run dumb-core
 uv run dumb-ui
 ```
 
-or even simplier:
+> **Note:** `src/main.py` spawns all three processes directly without readiness checks or auto-restart supervision yet.
+
+### Development
 
 ```bash
-cd src
-uv run main.py
+uv sync --extra dev
+uv run ruff check src tests
+uv run 
+pytest
 ```
 
 ---
@@ -90,11 +111,11 @@ uv run main.py
 ## Roadmap (`v0.2+`)
 
 - [ ] **Sandboxed Third-Party Plugins:** Isolated execution of external plugins and MCP servers via `bwrap` (Bubblewrap).
-- [ ] **Settings for TopBar:** Create a new settings for TopBar, which help hide and change position.
+- [ ] **Settings for TopBar:** Add settings to hide and reposition the TopBar.
 - [ ] **Wayland Compositor IPC:** Native window management integration (`Hyprland` / `Sway` / `Labwc`) and slide-out App Drawer.
 - [ ] **Action Undo Stack:** Revert recent system modifications made by the assistant.
-- [ ] **App Panel:** Create a new panel, where you can see runable applications and see all apps.  
----
+- [ ] **App Panel:** Add a panel to view running and installed applications.
+--- 
 
 ## License
 

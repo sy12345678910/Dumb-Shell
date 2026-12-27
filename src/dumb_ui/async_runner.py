@@ -70,7 +70,7 @@ class _OperationRunnable(QRunnable):
         try:
             self.signals.succeeded.emit(result)
         except RuntimeError:
-            pass  # owner (callback/runner) was destroyed while the task ran
+            pass  
 
     def _emit_failed(self, error: str) -> None:
         try:

@@ -1,0 +1,98 @@
+import asyncio
+import inspect
+from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator, Awaitable, Callable
+
+from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
+
+WmEventCallback = Callable[[WmEventSchema], Awaitable[None] | None]
+
+
+class BaseWmAdapter(ABC):
+    """Abstract base adapter providing a unified IPC interface for Wayland compositors."""
+
+    @property
+    @abstractmethod
+    def name(self) -> str:
+        """Return the lowercase identifier of the compositor (e.g. 'hyprland', 'sway')."""
+
+    @abstractmethod
+    async def get_workspaces(self) -> list[WorkspaceSchema]:
+        """Return all available workspaces."""
+
+    @abstractmethod
+    async def switch_workspace(self, workspace_id: int) -> bool:
+        """Switch focus to the specified workspace ID."""
+
+    @abstractmethod
+    async def get_windows(self) -> list[WindowSchema]:
+        """Return all currently open windows."""
+
+    @abstractmethod
+    async def get_active_window(self) -> WindowSchema | None:
+        """Return the currently focused window, or None if no window is focused."""
+
+    @abstractmethod
+    async def focus_window(self, window_id: str) -> bool:
+        """Focus the window matching the given identifier."""
+
+    @abstractmethod
+    async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
+        """Move the specified window to the target workspace."""
+
+    @abstractmethod
+    async def toggle_fullscreen(self, window_id: str | None = None) -> bool:
+        """Toggle fullscreen state for the given window or the active window if None."""
+
+    @abstractmethod
+    async def close_window(self, window_id: str) -> bool:
+        """Close the specified window gracefully."""
+
+    @abstractmethod
+    async def listen_events(self, callback: WmEventCallback) -> None:
+        """Subscribe to compositor IPC events and invoke callback on state changes."""
+
+    async def find_windows_by_app(self, app_query: str) -> list[WindowSchema]:
+        """Search open windows matching app_id or title case-insensitively."""
+        query = app_query.strip().lower()
+        if not query:
+            return []
+        windows = await self.get_windows()
+        return [
+            win
+            for win in windows
+            if query in win.app_id.lower() or query in win.title.lower()
+        ]
+
+    @staticmethod
+    async def _send_socket_request(socket_path: str, payload: bytes) -> bytes:
+        """Send a raw request over a UNIX domain socket and return the full response."""
+        reader, writer = await asyncio.open_unix_connection(socket_path)
+        try:
+            writer.write(payload)
+            await writer.drain()
+            return await reader.read()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    @staticmethod
+    async def _stream_socket_lines(socket_path: str) -> AsyncIterator[str]:
+        """Yield decoded UTF-8 lines continuously from a UNIX event socket."""
+        reader, writer = await asyncio.open_unix_connection(socket_path)
+        try:
+            while not reader.at_eof():
+                line = await reader.readline()
+                if not line:
+                    break
+                yield line.decode("utf-8", errors="replace").rstrip("\r\n")
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    @staticmethod
+    async def _dispatch_event(callback: WmEventCallback, event: WmEventSchema) -> None:
+        """Invoke an event callback supporting both sync and async handlers."""
+        result = callback(event)
+        if inspect.isawaitable(result):
+            await result

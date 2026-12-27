@@ -6,9 +6,9 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
 from dumb_ui.facades_for_qml.chat_facade import ChatFacade
-from dumb_ui.facades_for_qml.communication_with_system_facade import CommunicationWithSystemFacade
 from dumb_ui.facades_for_qml.core_facade import CoreFacade
 from dumb_ui.facades_for_qml.settings_facade import SettingsFacade
+from dumb_ui.facades_for_qml.system_facade import SystemFacade
 
 I18N_DIR = Path(__file__).parent / "frontend" / "i18n"
 
@@ -80,7 +80,7 @@ def main():
 
 
 def set_facades(engine: QQmlApplicationEngine, app: QGuiApplication) -> None:
-    sys_facade = CommunicationWithSystemFacade(parent=app)
+    sys_facade = SystemFacade(parent=app)
     chat_facade = ChatFacade(parent=app)
     core_facade = CoreFacade(parent=app)
     settings_facade = SettingsFacade(parent=app, core_facade_getter=lambda: core_facade)
