@@ -7,7 +7,6 @@ _NAME_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 DEFAULT_SNAPSHOT_DIR = (
     Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser()
     / "dumb_shell"
-    / "snapshots"
 )
 
 
@@ -50,4 +49,4 @@ class UiSnapshotRepository(SnapshotRepository):
     """Snapshots owned by the UI process (settings, ...)."""
 
     def __init__(self, base_dir: str | os.PathLike[str] | None = None) -> None:
-        super().__init__(Path(base_dir) / "ui" if base_dir else DEFAULT_SNAPSHOT_DIR / "ui")
+        super().__init__(Path(base_dir) if base_dir else DEFAULT_SNAPSHOT_DIR)

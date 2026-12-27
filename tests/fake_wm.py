@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable
 
-from dumb_system.wm.i3 import encode_message
+from dumb_system.wm.sway import encode_message
 
 Handler = Callable[
     [asyncio.StreamReader, asyncio.StreamWriter], Awaitable[None]
@@ -42,7 +42,7 @@ def i3_reply(msg_type: int, payload: bytes = b"") -> bytes:
 
 async def read_i3_message(reader: asyncio.StreamReader) -> tuple[int, bytes]:
     """Read one i3-ipc framed message; returns (msg_type, payload)."""
-    from dumb_system.wm.i3 import decode_header
+    from dumb_system.wm.sway import decode_header
 
     header = await reader.readexactly(14)
     msg_type, length = decode_header(header)

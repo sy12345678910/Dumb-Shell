@@ -62,7 +62,7 @@ async def test_dumb_db_saves_and_loads_settings_json(tmp_path) -> None:
     payload = SettingsSchema(is_dark=False, accent_preset="emerald", font_scale=1.15)
     assert await save_fn(iface, payload.model_dump_json()) is True
 
-    stored_file = tmp_path / "ui" / "settings.json"
+    stored_file = tmp_path / "settings.json"
     assert stored_file.is_file()
     assert json.loads(stored_file.read_text(encoding="utf-8"))["accent_preset"] == "emerald"
 

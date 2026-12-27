@@ -5,9 +5,9 @@ import json
 import pytest
 from fake_wm import serve_unix
 
-from dumb_system.wm.hyprland import (
-    HyprlandAdapter,
-    _parse_event_line,
+from dumb_system.wm.hyprland import HyprlandAdapter
+from dumb_system.wm.parsers.hyprland_parser import (
+    parse_event_line,
     parse_active_window,
     parse_clients,
     parse_workspaces,
@@ -66,15 +66,15 @@ def test_parse_active_window() -> None:
 
 
 def test_parse_event_line_legacy_and_json() -> None:
-    event = _parse_event_line("workspace>>2")
+    event = parse_event_line("workspace>>2")
     assert event.event_type == "workspace"
     assert event.workspace_id == 2
 
-    event = _parse_event_line("activewindow>>address:0xaaa,title:Foo")
+    event = parse_event_line("activewindow>>address:0xaaa,title:Foo")
     assert event.event_type == "activewindow"
     assert event.window_id == "0xaaa"
 
-    event = _parse_event_line(
+    event = parse_event_line(
         json.dumps({"event": "workspace", "data": {"id": 3}})
     )
     assert event.event_type == "workspace"
@@ -101,13 +101,20 @@ async def test_hyprland_adapter_requests(hypr_env) -> None:
         "dispatch workspace 2": "ok",
         "dispatch focuswindow address:0xbbb": "ok",
     }
-
+    
     async def handler(reader, writer) -> None:
-        line = await reader.readline()
-        command = line.decode().strip()
-        commands.append(command)
-        writer.write((json.dumps(replies.get(command, "ok")) + "\n").encode())
-        await writer.drain()
+        try:
+            line = await reader.readline()
+            command = line.decode().strip()
+            commands.append(command)
+            reply = replies.get(command, "ok")
+            raw = reply if isinstance(reply, str) else json.dumps(reply)
+            writer.write((raw + "\n").encode())
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
 
     sock = hypr_env / ".socket.sock"
     async with serve_unix(sock, handler):

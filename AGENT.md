@@ -25,6 +25,15 @@ src/
 │       ├── terminal.py         # terminal emulator spawn
 │       ├── manager.py          # SystemManager aggregating controllers + change callbacks
 │       └── wifi/               # nmcli-backed Wi-Fi (methods/nmcli parse, scanner, monitor, actions, service)
+│   └── wm/                     # Wayland compositor adapters on shared/wm_schemas.py
+│       ├── base_wm.py          # BaseWmAdapter ABC + _send_socket_request/_stream_socket_lines helpers
+│       ├── factory.py          # detect_wm_name()/create_wm_adapter() — lazy imports, NullWmAdapter fallback
+│       ├── hyprland.py         # Hyprland .socket.sock JSON IPC + .socket2.sock events
+│       ├── sway.py             # i3-ipc binary protocol — I3WmAdapter + SwayWmAdapter
+│       ├── niri.py             # Niri $NIRI_SOCKET JSON-lines IPC + event stream
+│       ├── kwin.py             # KWin Wayland: /VirtualDesktopManager + loadScript/run D-Bus bridge
+│       ├── null_wm.py          # NullWmAdapter safe no-op for unsupported sessions
+│       └── parsers/            # Pure payload→schema parsers (hyprland_parser.py)
 ├── dumb_core/                  # Background AI daemon process (`dumb-core`, no PySide6)
 │   ├── core_endpoint.py        # Daemon entrypoint, signal handlers, wires DumbDbClient into engine
 │   ├── api_get.py              # dbus-fast server (CoreDBusServer, CoreDBusInterface) on org.dumbshell.Core
@@ -70,6 +79,7 @@ src/
   - Methods: `Ping`, `GetAudioState`, `SetVolume`, `ToggleMute`, `GetBrightness`, `SetBrightness`, `GetWifiStatus`, `ConnectWifi`, `DisconnectWifi`, `SetWifiRadio`, `RefreshWifi`, `PowerAction`, `StartTerminal`.
   - Signals: `AudioChanged(payload_json)`, `BrightnessChanged(value)`, `WifiChanged(payload_json)` — payloads are `shared/system_schemas.py` pydantic models serialized to JSON.
   - `SystemManager` (`hardware/manager.py`) owns `AudioController`, `BrightnessController`, `WifiService`, `PowerController`; `SystemInterface.start()` boots them on the server loop.
+  - `wm/` hosts `BaseWmAdapter` implementations for Wayland compositors (hyprland, sway/i3, niri); `create_wm_adapter()` lazily imports only the detected adapter and returns `NullWmAdapter` for anything else — never return `None`.
   - UI talks to it via `dumb_ui/api_client/system_adapter.py` (`SystemDBusAdapter`, QtDBus) behind `SystemFacade` (`facades_for_qml/system_facade.py`, exposed as `sysFacade`).
 - **`dumb-core` (`dumb_core.core_endpoint:main`):** Separate daemon hosting `PydanticAI` and plugins.
   - D-Bus interface: `org.dumbshell.Core` at `/org/dumbshell/Core`.
