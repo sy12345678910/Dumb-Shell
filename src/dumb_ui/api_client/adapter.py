@@ -1,6 +1,6 @@
 import json
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from PySide6.QtCore import QObject, Signal
 
 from dumb_ui.api_client.requester import DBusRequester
@@ -90,7 +90,9 @@ class CoreDBusAdapter(QObject):
         if len(args) >= 2:
             self.stream_chunk.emit(str(args[0]), str(args[1]))
 
-    def _parse_and_emit(self, schema_cls, raw_json: str, target_signal: Signal) -> None:
+    def _parse_and_emit(
+        self, schema_cls: type[BaseModel], raw_json: str, target_signal: Signal
+    ) -> None:
         try:
             target_signal.emit(schema_cls.model_validate_json(raw_json))
         except ValidationError as exc:

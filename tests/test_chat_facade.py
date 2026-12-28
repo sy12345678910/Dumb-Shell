@@ -1,12 +1,12 @@
 """Tests for dumb_ui.facades_for_qml.chat_facade.ChatFacade."""
 
-from fake_db import FakeDbClient, SyncRunner
 from PySide6.QtCore import QCoreApplication
 
 import dumb_ui.chat.chat as chat_module
 from dumb_ui.chat.message import MessagesListModel
 from dumb_ui.chat.session import SessionsListModel
 from dumb_ui.facades_for_qml.chat_facade import ChatFacade
+from fake_db import FakeDbClient, SyncRunner
 
 
 def _ensure_qt_app() -> QCoreApplication:
@@ -44,10 +44,7 @@ def test_chat_facade_create_send_select_delete(monkeypatch) -> None:
     assert facade.errorText == ""
     assert facade.messagesModel.rowCount() == 2
     idx = facade.messagesModel.index(1, 0)
-    assert (
-        facade.messagesModel.data(idx, MessagesListModel.ContentRole)
-        == "Друге повідомлення"
-    )
+    assert facade.messagesModel.data(idx, MessagesListModel.ContentRole) == "Друге повідомлення"
 
     facade.clearSelectedChat()
     assert facade.selectedSessionId == ""
@@ -77,10 +74,7 @@ def test_chat_facade_queues_state_and_models(monkeypatch) -> None:
     facade.createChat("Чат з черги")
     assert facade.sessionsCount == 1
     idx = facade.sessionsModel.index(0, 0)
-    assert (
-        facade.sessionsModel.data(idx, SessionsListModel.TitleRole)
-        == "Чат з черги"
-    )
+    assert facade.sessionsModel.data(idx, SessionsListModel.TitleRole) == "Чат з черги"
     assert facade.sessionsModel.data(idx, SessionsListModel.SessionIdRole) != ""
 
     # empty inputs are no-ops

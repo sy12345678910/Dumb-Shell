@@ -22,6 +22,7 @@ DBusBool = Annotated[bool, DBusSignature("b")]
 
 APPROVAL_TIMEOUT_SECONDS = 30.0
 
+
 class CoreDBusInterface(ServiceInterface):
     """D-Bus facade connecting UI IPC calls to DumbCoreEngine."""
 
@@ -29,7 +30,7 @@ class CoreDBusInterface(ServiceInterface):
         super().__init__(DBUS_INTERFACE_NAME)
         self._engine = engine or DumbCoreEngine()
         self._pending_approvals: dict[str, asyncio.Future[ApprovalResult]] = {}
-    
+
     @method()
     def Ping(self) -> DBusStr:
         return "pong"

@@ -9,6 +9,7 @@ import json
 import logging
 import os
 from pathlib import Path
+from typing import Any
 
 from dumb_system.wm.base_wm import BaseWmAdapter, WmEventCallback
 from dumb_system.wm.parsers.hyprland_parser import (
@@ -17,6 +18,7 @@ from dumb_system.wm.parsers.hyprland_parser import (
     parse_event_line,
     parse_workspaces,
 )
+from shared.wm_schemas import WindowSchema, WorkspaceSchema
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +42,7 @@ class HyprlandAdapter(BaseWmAdapter):
             return None
         return directory / (".socket2.sock" if events else ".socket.sock")
 
-    async def _request(self, command: str):
+    async def _request(self, command: str) -> Any:
         path = self._socket_path()
         if path is None or not path.exists():
             logger.debug("Hyprland socket not found")
@@ -52,7 +54,7 @@ class HyprlandAdapter(BaseWmAdapter):
         except json.JSONDecodeError:
             return text
 
-    async def get_workspaces(self):
+    async def get_workspaces(self) -> list[WorkspaceSchema]:
         workspaces_raw, active_raw = await asyncio.gather(
             self._request("j/workspaces"), self._request("j/activeworkspace")
         )
@@ -64,25 +66,21 @@ class HyprlandAdapter(BaseWmAdapter):
     async def switch_workspace(self, workspace_id: int) -> bool:
         return await self._request(f"dispatch workspace {workspace_id}") == "ok"
 
-    async def get_windows(self):
+    async def get_windows(self) -> list[WindowSchema]:
         data = await self._request("j/clients")
         if not isinstance(data, list):
             return []
         return parse_clients(data)
 
-    async def get_active_window(self):
+    async def get_active_window(self) -> WindowSchema | None:
         return parse_active_window(await self._request("j/activewindow"))
 
     async def focus_window(self, window_id: str) -> bool:
-        return (
-            await self._request(f"dispatch focuswindow address:{window_id}") == "ok"
-        )
+        return await self._request(f"dispatch focuswindow address:{window_id}") == "ok"
 
     async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
         return (
-            await self._request(
-                f"dispatch movetoworkspace {workspace_id},address:{window_id}"
-            )
+            await self._request(f"dispatch movetoworkspace {workspace_id},address:{window_id}")
             == "ok"
         )
 
@@ -92,9 +90,7 @@ class HyprlandAdapter(BaseWmAdapter):
         return await self._request("dispatch togglefullscreen") == "ok"
 
     async def close_window(self, window_id: str) -> bool:
-        return (
-            await self._request(f"dispatch closewindow address:{window_id}") == "ok"
-        )
+        return await self._request(f"dispatch closewindow address:{window_id}") == "ok"
 
     async def listen_events(self, callback: WmEventCallback) -> None:
         path = self._socket_path(events=True)

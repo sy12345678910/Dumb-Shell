@@ -18,15 +18,19 @@ class FakeBridge:
         self._active_payload = active
         self.action_result = "ok"
 
-    async def call(self, path, interface, member, signature, body):
-        self.calls.append((member, body))
-        if member == "desktops":
+    async def get_property(self, path, interface, prop):
+        self.calls.append((prop, []))
+        if prop == "desktops":
             return list(_DESKTOPS)
-        if member == "current":
+        if prop == "current":
             return _CURRENT
-        if member == "setCurrent":
+        raise RuntimeError(f"unexpected property {prop}")
+
+    async def set_property(self, path, interface, prop, signature, value):
+        self.calls.append((prop, [value]))
+        if prop == "current":
             return None
-        raise RuntimeError(f"unexpected call {member}")
+        raise RuntimeError(f"unexpected property {prop}")
 
     async def run_script(self, name, **script_vars):
         self.scripts.append((name, script_vars))
@@ -107,8 +111,8 @@ async def test_get_workspaces_counts_and_active(fake_kwin) -> None:
 async def test_switch_workspace_uses_desktop_uuid(fake_kwin) -> None:
     assert await fake_kwin.switch_workspace(2) is True
     assert await fake_kwin.switch_workspace(9) is False
-    set_current = [c for c in fake_kwin._bridge.calls if c[0] == "setCurrent"]
-    assert set_current == [("setCurrent", ["uuid-2"])]
+    set_current = [c for c in fake_kwin._bridge.calls if c[0] == "current" and c[1]]
+    assert set_current == [("current", ["uuid-2"])]
 
 
 @pytest.mark.asyncio

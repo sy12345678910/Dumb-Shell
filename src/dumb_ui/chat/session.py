@@ -22,15 +22,13 @@ class SessionsListModel(BaseListModel[ChatSessionSchema]):
         }
 
     def _data_for_item(self, item: ChatSessionSchema, role: int) -> Any:
-        if role == self.SessionIdRole:
-            return item.session_id
-        if role == self.TitleRole:
-            return item.title or "Новий чат"
-        if role == self.ModelRole:
-            return item.model_name or "Модель"
-        if role == self.UpdatedRole:
-            return item.updated_at.isoformat(timespec="minutes")
-        return None
+        values = {
+            self.SessionIdRole: item.session_id,
+            self.TitleRole: item.title or "Новий чат",
+            self.ModelRole: item.model_name or "Модель",
+            self.UpdatedRole: item.updated_at.isoformat(timespec="minutes"),
+        }
+        return values.get(role)
 
 
 class ChatSessionService:

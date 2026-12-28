@@ -10,6 +10,16 @@ from dumb_core.agent_factory import EngineDeps
 from dumb_core.plugins._toolkit import system_tool
 
 
+def _read_meminfo() -> dict[str, int]:
+    info: dict[str, int] = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            parts = line.split()
+            if len(parts) >= 2:
+                info[parts[0].rstrip(":")] = int(parts[1])
+    return info
+
+
 @system_tool()
 async def get_cpu_usage(ctx: RunContext[EngineDeps]) -> dict[str, Any]:
     """Get the current CPU usage percentage of the system."""
@@ -24,9 +34,9 @@ async def get_cpu_usage(ctx: RunContext[EngineDeps]) -> dict[str, Any]:
                 vals = [int(v) for v in f.readline().split()[1:]]
             return vals[3], sum(vals)  # idle, total
 
-        idle1, total1 = _read_stat()
+        idle1, total1 = await asyncio.to_thread(_read_stat)
         await asyncio.sleep(0.5)
-        idle2, total2 = _read_stat()
+        idle2, total2 = await asyncio.to_thread(_read_stat)
         diff_total = total2 - total1
         diff_idle = idle2 - idle1
         cpu = round((1 - diff_idle / diff_total) * 100, 1) if diff_total else 0.0
@@ -48,12 +58,7 @@ async def get_memory_usage(ctx: RunContext[EngineDeps]) -> dict[str, Any]:
             "used_percent": mem.percent,
         }
     except ImportError:
-        info: dict[str, int] = {}
-        with open("/proc/meminfo") as f:
-            for line in f:
-                parts = line.split()
-                if len(parts) >= 2:
-                    info[parts[0].rstrip(":")] = int(parts[1])
+        info = await asyncio.to_thread(_read_meminfo)
         total = info.get("MemTotal", 0) * 1024
         available = info.get("MemAvailable", 0) * 1024
         used = total - available
@@ -75,23 +80,17 @@ async def list_processes(
         import psutil  # type: ignore[import-untyped]
 
         procs: list[dict[str, Any]] = []
-        for proc in psutil.process_iter(
-            ["pid", "name", "cpu_percent", "memory_percent", "status"]
-        ):
+        for proc in psutil.process_iter(["pid", "name", "cpu_percent", "memory_percent", "status"]):
             try:
                 info = proc.info
-                if filter_name and filter_name.lower() not in (
-                    info.get("name") or ""
-                ).lower():
+                if filter_name and filter_name.lower() not in (info.get("name") or "").lower():
                     continue
                 procs.append(info)
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 continue
         return procs
     except ImportError:
-        raw = await asyncio.to_thread(
-            subprocess.run, ["ps", "aux"], capture_output=True, text=True
-        )
+        raw = await asyncio.to_thread(subprocess.run, ["ps", "aux"], capture_output=True, text=True)
         procs = []
         for line in raw.stdout.strip().split("\n")[1:]:
             parts = line.split(None, 10)

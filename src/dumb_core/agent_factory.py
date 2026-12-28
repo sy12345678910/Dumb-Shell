@@ -5,18 +5,16 @@ import json
 import logging
 import os
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from pydantic_ai import Agent, ModelSettings, RunContext
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.ollama import OllamaProvider
 
 from dumb_core.long_term_memory import LongTermMemory
-
-EngineCallback = Callable[[str, dict[str, Any], str], Any]
-ProgressReporter = Callable[[str, str], Any]
+from shared.dynamic_types import JsonObject
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +32,12 @@ class ApprovalResult(NamedTuple):
         return self.approved
 
 
-def mask_secret_args(args: dict[str, Any]) -> dict[str, Any]:
+ApprovalOutcome = ApprovalResult | bool | Awaitable[ApprovalResult | bool]
+EngineCallback = Callable[[str, JsonObject, str], ApprovalOutcome]
+ProgressReporter = Callable[[str, str], Awaitable[None] | None]
+
+
+def mask_secret_args(args: JsonObject) -> JsonObject:
     """Replace values of secret-looking args so they never reach logs or storage."""
     return {
         key: ("[hidden]" if any(m in key.lower() for m in SECRET_ARG_MARKERS) else value)
@@ -42,9 +45,9 @@ def mask_secret_args(args: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def load_tools_from_dir(plugins_dir: Path) -> list[Callable[..., Any]]:
+def load_tools_from_dir(plugins_dir: Path) -> list[Callable[..., object]]:
     """Import every `*.py` module in `plugins_dir` and collect marked tools."""
-    tools: list[Callable[..., Any]] = []
+    tools: list[Callable[..., object]] = []
     if not plugins_dir.is_dir():
         return tools
 
@@ -81,7 +84,7 @@ class EngineDeps:
         self._approval_callback = approval_callback
         self._progress = progress
 
-    async def request_approval(self, action_name: str, args: dict[str, Any]) -> ApprovalResult:
+    async def request_approval(self, action_name: str, args: JsonObject) -> ApprovalResult:
         if self._approval_callback is None:
             return ApprovalResult(approved=False)
         result = self._approval_callback(action_name, args, self.session_id)
@@ -99,7 +102,7 @@ class EngineDeps:
             await result
 
 
-def _fetch_ollama_tags(base_url: str) -> dict[str, Any]:
+def _fetch_ollama_tags(base_url: str) -> JsonObject:
     with urllib.request.urlopen(f"{base_url}/api/tags", timeout=5) as response:
         return json.loads(response.read())
 
@@ -132,14 +135,14 @@ class AgentFactory:
         self._provider = provider
         self._temperature = temperature
         self._base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
-        self._tools: list[Callable[..., Any]] = []
+        self._tools: list[Callable[..., object]] = []
         self._agent: Agent[EngineDeps] | None = None
 
     @property
     def agent(self) -> Agent[EngineDeps] | None:
         return self._agent
 
-    def add_tools(self, tools: list[Callable[..., Any]]) -> None:
+    def add_tools(self, tools: list[Callable[..., object]]) -> None:
         known = {tool.__name__ for tool in self._tools}
         for tool in tools:
             if tool.__name__ in known:
@@ -183,7 +186,7 @@ class AgentFactory:
             return []
         return [str(model["name"]) for model in data.get("models", []) if model.get("name")]
 
-    def _resolve_model(self) -> Any:
+    def _resolve_model(self) -> OpenAIChatModel | str:
         if self._provider == "ollama":
             return OpenAIChatModel(
                 self._model_name,

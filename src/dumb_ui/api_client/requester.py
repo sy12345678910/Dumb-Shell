@@ -12,6 +12,7 @@ from PySide6.QtDBus import (
 
 class _DBusSignalReceiver(QObject):
     """Receives QDBusMessage signals on a QObject slot and forwards arguments."""
+
     def __init__(
         self,
         handler: Callable[[list[object]], None],

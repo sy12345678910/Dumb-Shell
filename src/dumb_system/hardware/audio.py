@@ -8,6 +8,7 @@ import asyncio
 import logging
 import os
 import re
+from collections.abc import Callable
 
 from dumb_system.hardware import _proc
 from shared.system_schemas import AudioStateSchema
@@ -20,7 +21,7 @@ _REFRESH_DELAY = 0.2
 
 
 class AudioController:
-    def __init__(self, on_change) -> None:
+    def __init__(self, on_change: Callable[[AudioStateSchema], None]) -> None:
         self._on_change = on_change
         self._state = AudioStateSchema()
         self._subscribe_proc: asyncio.subprocess.Process | None = None
@@ -35,9 +36,7 @@ class AudioController:
         await self._refresh_volume()
         try:
             env = {**os.environ, "LC_ALL": "C"}
-            self._subscribe_proc = await _proc.spawn_streaming(
-                "pactl", "subscribe", env=env
-            )
+            self._subscribe_proc = await _proc.spawn_streaming("pactl", "subscribe", env=env)
         except OSError:
             logger.exception("Failed to start 'pactl subscribe'")
             return
@@ -73,9 +72,7 @@ class AudioController:
 
     async def _refresh_volume(self) -> None:
         try:
-            _code, out, _err = await _proc.run(
-                "wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"
-            )
+            _code, out, _err = await _proc.run("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
         except (OSError, TimeoutError):
             logger.exception("Failed to query wpctl volume")
             return
@@ -103,9 +100,7 @@ class AudioController:
 
     async def toggle_mute(self) -> bool:
         try:
-            await _proc.run(
-                "wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"
-            )
+            await _proc.run("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle")
         except (OSError, TimeoutError):
             logger.exception("Failed to toggle wpctl mute")
             return False

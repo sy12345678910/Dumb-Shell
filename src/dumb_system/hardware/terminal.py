@@ -1,5 +1,6 @@
 """Spawn a terminal emulator in the requested working directory."""
 
+import asyncio
 import logging
 import os
 import shutil
@@ -21,13 +22,17 @@ _TERMINALS = [
 ]
 
 
+def _resolve_work_dir(cwd: str) -> str:
+    return cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
+
+
 async def start_terminal(cwd: str) -> bool:
     terminals = list(_TERMINALS)
     env_term = os.environ.get("TERMINAL")
     if env_term:
         terminals.insert(0, env_term)
 
-    work_dir = cwd if cwd and os.path.isdir(cwd) else os.path.expanduser("~")
+    work_dir = await asyncio.to_thread(_resolve_work_dir, cwd)
     for term in terminals:
         path = shutil.which(term)
         if path:

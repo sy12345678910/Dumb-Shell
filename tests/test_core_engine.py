@@ -75,9 +75,7 @@ class _FakeAgent:
                 ]
             ),
             ModelRequest(
-                parts=[
-                    ToolReturnPart(tool_name="shell_exec", content="ok", tool_call_id="call-1")
-                ]
+                parts=[ToolReturnPart(tool_name="shell_exec", content="ok", tool_call_id="call-1")]
             ),
         ]
         return _FakeRunResult(

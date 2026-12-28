@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 
 from dumb_system.hardware import _proc
 
@@ -9,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class WifiMonitor:
-    def __init__(self, on_event, debounce: float = 0.35) -> None:
+    def __init__(self, on_event: Callable[[], None], debounce: float = 0.35) -> None:
         self._on_event = on_event
         self._debounce = debounce
         self._proc: asyncio.subprocess.Process | None = None

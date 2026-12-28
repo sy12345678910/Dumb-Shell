@@ -104,6 +104,7 @@ def _strip_text(text: str) -> str:
 def default_stages() -> list[_TextStage]:
     return [_clean_raw_dicts, _collapse_blank_lines, _strip_text]
 
+
 class ResponseFormatterPipeline:
     """Pipeline that turns raw model output into clean display text."""
 
@@ -146,4 +147,3 @@ class ResponseFormatterPipeline:
             else:
                 lines.append(name)
         return "\n".join(lines)
-

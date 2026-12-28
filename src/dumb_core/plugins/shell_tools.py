@@ -11,7 +11,9 @@ from dumb_core.plugins._toolkit import system_tool
 
 @system_tool(approval=True)
 async def run_shell_command(
-    ctx: RunContext[EngineDeps], command: str, timeout: float = 30.0
+    ctx: RunContext[EngineDeps],
+    command: str,
+    timeout: float = 30.0,  # noqa: ASYNC109 - deliberate tool parameter
 ) -> dict[str, Any]:
     """Run a shell command and return its stdout, stderr and exit code.
     timeout sets maximum seconds to wait (default 30)."""
@@ -56,7 +58,7 @@ async def run_sudo_command(
     ctx: RunContext[EngineDeps],
     command: str,
     password: str = "",
-    timeout: float = 30.0,
+    timeout: float = 30.0,  # noqa: ASYNC109 - deliberate tool parameter
 ) -> dict[str, Any]:
     """Run a shell command with sudo privileges.
     The password is collected through the approval dialog and passed to

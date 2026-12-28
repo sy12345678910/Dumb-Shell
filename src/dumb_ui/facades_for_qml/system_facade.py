@@ -5,6 +5,7 @@ from PySide6.QtCore import Property, QObject, QStandardPaths, Signal, Slot
 
 from dumb_ui.api_client.system_adapter import SystemDBusAdapter
 from shared.system_schemas import AudioStateSchema, WifiStatusSchema
+from shared.wm_schemas import WindowSchema, WmEventSchema
 
 _POWER_ACTIONS = {"shutdown", "reboot", "suspend", "hibernate", "logout"}
 
@@ -21,6 +22,10 @@ class SystemFacade(QObject):
     brightnessChanged = Signal()
     wifiChanged = Signal()
     networksChanged = Signal()
+    workspacesChanged = Signal()
+    windowsChanged = Signal()
+    activeWindowChanged = Signal()
+    wmEventChanged = Signal()
 
     def __init__(
         self,
@@ -32,12 +37,23 @@ class SystemFacade(QObject):
         self._audio = AudioStateSchema()
         self._brightness = 0
         self._wifi = WifiStatusSchema()
+        self._workspaces: list[dict] = []
+        self._windows: list[dict] = []
+        self._active_window: dict | None = None
+        self._wm_event: WmEventSchema | None = None
 
         self._adapter.audio_changed.connect(self._on_audio_changed)
         self._adapter.brightness_changed.connect(self._on_brightness_changed)
         self._adapter.wifi_changed.connect(self._on_wifi_changed)
+        self._adapter.wm_event_changed.connect(self._on_wm_event_changed)
+        self._adapter.workspaces_ready.connect(self._on_workspaces_ready)
+        self._adapter.windows_ready.connect(self._on_windows_ready)
+        self._adapter.active_window_ready.connect(self._on_active_window_ready)
         self._adapter.error_occurred.connect(lambda _err: None)
         self._adapter.refresh()
+        self._adapter.get_workspaces()
+        self._adapter.get_windows()
+        self._adapter.get_active_window()
 
     def _on_audio_changed(self, state: AudioStateSchema) -> None:
         self._audio = state
@@ -52,6 +68,64 @@ class SystemFacade(QObject):
         self._wifi = status
         self.wifiChanged.emit()
         self.networksChanged.emit()
+
+    def _on_wm_event_changed(self, event: WmEventSchema) -> None:
+        self._wm_event = event
+        self.wmEventChanged.emit()
+
+    def _on_workspaces_ready(self, workspaces: list) -> None:
+        self._workspaces = [w.model_dump() for w in workspaces]
+        self.workspacesChanged.emit()
+
+    def _on_windows_ready(self, windows: list) -> None:
+        self._windows = [w.model_dump() for w in windows]
+        self.windowsChanged.emit()
+
+    def _on_active_window_ready(self, window: WindowSchema | None) -> None:
+        self._active_window = window.model_dump() if window is not None else None
+        self.activeWindowChanged.emit()
+
+    @Property(list, notify=workspacesChanged)
+    def workspaces(self) -> list:
+        return self._workspaces
+
+    @Property(list, notify=windowsChanged)
+    def windows(self) -> list:
+        return self._windows
+
+    @Property("QVariant", notify=activeWindowChanged)
+    def activeWindow(self) -> dict | None:
+        return self._active_window
+
+    @Property("QVariant", notify=wmEventChanged)
+    def wmEvent(self) -> dict | None:
+        return self._wm_event.model_dump() if self._wm_event else None
+
+    @Slot()
+    def refreshWm(self) -> None:
+        self._adapter.get_workspaces()
+        self._adapter.get_windows()
+        self._adapter.get_active_window()
+
+    @Slot(int)
+    def switchWorkspace(self, workspace_id: int) -> None:
+        self._adapter.switch_workspace(workspace_id)
+
+    @Slot(str)
+    def focusWindow(self, window_id: str) -> None:
+        self._adapter.focus_window(window_id)
+
+    @Slot(str, int)
+    def moveWindowToWorkspace(self, window_id: str, workspace_id: int) -> None:
+        self._adapter.move_window_to_workspace(window_id, workspace_id)
+
+    @Slot(str)
+    def toggleFullscreen(self, window_id: str = "") -> None:
+        self._adapter.toggle_fullscreen(window_id)
+
+    @Slot(str)
+    def closeWindow(self, window_id: str) -> None:
+        self._adapter.close_window(window_id)
 
     @Property(int, notify=volumeChanged)
     def volume(self) -> int:
@@ -87,9 +161,7 @@ class SystemFacade(QObject):
 
     @Property(str, constant=True)
     def downloadsPath(self) -> str:
-        return QStandardPaths.writableLocation(
-            QStandardPaths.StandardLocation.DownloadLocation
-        )
+        return QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
 
     @Slot(int)
     def setVolume(self, value: int) -> None:
@@ -156,9 +228,5 @@ class SystemFacade(QObject):
 
     @Slot(str)
     def startTerminalAt(self, target_path: str) -> None:
-        work_dir = (
-            target_path
-            if target_path and os.path.isdir(target_path)
-            else str(Path.home())
-        )
+        work_dir = target_path if target_path and os.path.isdir(target_path) else str(Path.home())
         self._adapter.start_terminal(work_dir)

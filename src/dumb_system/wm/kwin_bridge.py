@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 from typing import Annotated, Any
 
-from dbus_fast import Message, MessageType
+from dbus_fast import Message, MessageType, Variant, unpack_variants
 from dbus_fast.aio import MessageBus
 from dbus_fast.annotations import DBusSignature
 from dbus_fast.service import ServiceInterface, method
@@ -25,6 +25,7 @@ DBusStr = Annotated[str, DBusSignature("s")]
 KWIN_SERVICE = "org.kde.KWin"
 VDM_PATH = "/VirtualDesktopManager"
 VDM_IFACE = "org.kde.KWin.VirtualDesktopManager"
+PROPERTIES_IFACE = "org.freedesktop.DBus.Properties"
 SCRIPTING_PATH = "/Scripting"
 SCRIPTING_IFACE = "org.kde.kwin.Scripting"
 SCRIPT_IFACE = "org.kde.kwin.Script"
@@ -32,6 +33,11 @@ CALLBACK_IFACE = "org.dumbshell.kwin.Callback"
 CALLBACK_PATH = "/KWinCallback"
 SCRIPTS_DIR = Path(__file__).parent / "kwin_scripts"
 SCRIPT_TIMEOUT = 5.0
+
+
+def _write_text(path: str, content: str) -> None:
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(content)
 
 
 class _KwinCallback(ServiceInterface):
@@ -62,6 +68,7 @@ class KwinBridge:
         self.callback = _KwinCallback()
         self._script_seq = 0
         self._script_vars: dict[str, str] = {}
+        self._script_lock = asyncio.Lock()
 
     async def ensure_bus(self) -> MessageBus:
         if self.bus is None:
@@ -69,9 +76,7 @@ class KwinBridge:
             self.bus.export(CALLBACK_PATH, self.callback)
         return self.bus
 
-    async def call(
-        self, path: str, interface: str, member: str, signature: str, body: list
-    ) -> Any:
+    async def call(self, path: str, interface: str, member: str, signature: str, body: list) -> Any:
         bus = await self.ensure_bus()
         reply = await bus.call(
             Message(
@@ -84,8 +89,27 @@ class KwinBridge:
             )
         )
         if reply is None or reply.message_type == MessageType.ERROR:
-            raise RuntimeError(f"KWin D-Bus call {member} failed")
+            raise RuntimeError(f"KWin D-Bus call {member} failed: {getattr(reply, 'body', None)}")
         return reply.body[0] if reply.body else None
+
+    async def get_property(self, path: str, interface: str, prop: str) -> Any:
+        """Read a D-Bus property via org.freedesktop.DBus.Properties.Get."""
+        variant = await self.call(path, PROPERTIES_IFACE, "Get", "ss", [interface, prop])
+        if variant is None:
+            raise RuntimeError(f"KWin D-Bus Get {prop} failed")
+        return unpack_variants(variant)
+
+    async def set_property(
+        self, path: str, interface: str, prop: str, signature: str, value: Any
+    ) -> None:
+        """Write a D-Bus property via org.freedesktop.DBus.Properties.Set."""
+        await self.call(
+            path,
+            PROPERTIES_IFACE,
+            "Set",
+            "ssv",
+            [interface, prop, Variant(signature, value)],
+        )
 
     def script_source(self, name: str) -> str:
         assert self.bus is not None
@@ -101,14 +125,11 @@ class KwinBridge:
         fd, path = tempfile.mkstemp(prefix="dumb-shell-kwin-", suffix=".js")
         os.close(fd)
         try:
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(script_js)
+            await asyncio.to_thread(_write_text, path, script_js)
             script_id = await self.call(
                 SCRIPTING_PATH, SCRIPTING_IFACE, "loadScript", "ss", [path, plugin]
             )
-            await self.call(
-                f"/Scripting/Script{script_id}", SCRIPT_IFACE, "run", "", []
-            )
+            await self.call(f"/Scripting/Script{script_id}", SCRIPT_IFACE, "run", "", [])
             return int(script_id)
         finally:
             with contextlib.suppress(OSError):
@@ -121,27 +142,28 @@ class KwinBridge:
     async def run_script(self, name: str, **script_vars: str) -> Any:
         """Run a one-shot KWin script; return its `data` payload."""
         await self.ensure_bus()
-        self._script_vars = script_vars
-        self.callback.pending = asyncio.get_running_loop().create_future()
-        plugin = f"dumb_shell_q_{os.getpid()}_{self._script_seq}"
-        self._script_seq += 1
-        try:
-            await self._load_and_run(self.script_source(name), plugin)
+        async with self._script_lock:
+            self._script_vars = script_vars
+            pending = asyncio.get_running_loop().create_future()
+            self.callback.pending = pending
+            plugin = f"dumb_shell_q_{os.getpid()}_{self._script_seq}"
+            self._script_seq += 1
             try:
-                payload = await asyncio.wait_for(
-                    self.callback.pending, timeout=SCRIPT_TIMEOUT
-                )
-            except TimeoutError:
-                logger.debug("KWin script timed out")
-                return None
-            if payload.get("kind") == "error":
-                logger.debug("KWin script error: %s", payload.get("data"))
-                return None
-            return payload.get("data")
-        finally:
-            self._script_vars = {}
-            self.callback.pending = None
-            await self.unload(plugin)
+                await self._load_and_run(self.script_source(name), plugin)
+                try:
+                    payload = await asyncio.wait_for(pending, timeout=SCRIPT_TIMEOUT)
+                except TimeoutError:
+                    logger.debug("KWin script timed out")
+                    return None
+                if payload.get("kind") == "error":
+                    logger.debug("KWin script error: %s", payload.get("data"))
+                    return None
+                return payload.get("data")
+            finally:
+                self._script_vars = {}
+                if self.callback.pending is pending:
+                    self.callback.pending = None
+                await self.unload(plugin)
 
     async def start_events(self, name: str) -> str:
         """Load a persistent event script; return its plugin name."""
@@ -151,14 +173,11 @@ class KwinBridge:
         fd, path = tempfile.mkstemp(prefix="dumb-shell-kwin-ev-", suffix=".js")
         os.close(fd)
         try:
-            with open(path, "w", encoding="utf-8") as fh:
-                fh.write(self.script_source(name))
+            await asyncio.to_thread(_write_text, path, self.script_source(name))
             script_id = await self.call(
                 SCRIPTING_PATH, SCRIPTING_IFACE, "loadScript", "ss", [path, plugin]
             )
-            await self.call(
-                f"/Scripting/Script{script_id}", SCRIPT_IFACE, "run", "", []
-            )
+            await self.call(f"/Scripting/Script{script_id}", SCRIPT_IFACE, "run", "", [])
         except Exception:
             self.callback.events = None
             with contextlib.suppress(OSError):

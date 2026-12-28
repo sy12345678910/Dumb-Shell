@@ -52,7 +52,7 @@ def test_stop_is_async(adapter) -> None:
     facade, requester = adapter
 
     facade.stop("bye")
-    args, on_ok, on_err = requester.last_call("Stop")
+    args, _on_ok, _on_err = requester.last_call("Stop")
     assert args == ("bye",)
 
     facade.stop()

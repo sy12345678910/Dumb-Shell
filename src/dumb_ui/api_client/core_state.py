@@ -1,4 +1,3 @@
-
 from PySide6.QtCore import QObject, Signal
 
 from shared.ipc_schemas import ApprovalRequestPayload

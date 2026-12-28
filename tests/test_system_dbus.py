@@ -2,9 +2,9 @@
 
 import pytest
 from dbus_fast.service import ServiceInterface
-from fake_system import StubSystemManager
 
 from dumb_system.dbus_api import SystemInterface
+from fake_system import StubSystemManager
 from shared.system_schemas import AudioStateSchema
 
 
@@ -59,19 +59,9 @@ async def test_setters_delegate_to_manager(env) -> None:
     assert await _get_dbus_method(interface, "ToggleMute")(interface) is True
     assert await _get_dbus_method(interface, "SetBrightness")(interface, 70) is True
     assert await _get_dbus_method(interface, "GetBrightness")(interface) == 42
-    assert (
-        await _get_dbus_method(interface, "ConnectWifi")(
-            interface, "HomeNet", "pw"
-        )
-        is True
-    )
-    assert (
-        await _get_dbus_method(interface, "DisconnectWifi")(interface, "OldNet")
-        is True
-    )
-    assert (
-        await _get_dbus_method(interface, "SetWifiRadio")(interface, False) is True
-    )
+    assert await _get_dbus_method(interface, "ConnectWifi")(interface, "HomeNet", "pw") is True
+    assert await _get_dbus_method(interface, "DisconnectWifi")(interface, "OldNet") is True
+    assert await _get_dbus_method(interface, "SetWifiRadio")(interface, False) is True
     assert await _get_dbus_method(interface, "RefreshWifi")(interface) is True
     assert await _get_dbus_method(interface, "PowerAction")(interface, "shutdown")
     assert not await _get_dbus_method(interface, "PowerAction")(interface, "bogus")
@@ -86,6 +76,40 @@ async def test_setters_delegate_to_manager(env) -> None:
     assert manager.wifi.refresh_calls == 1
     assert manager.power.actions == ["shutdown", "bogus"]
     assert manager.terminal_calls == ["/tmp"]
+
+
+@pytest.mark.asyncio
+async def test_wm_methods_delegate_to_adapter(env) -> None:
+    interface, manager = env
+
+    workspaces_raw = await _get_dbus_method(interface, "GetWorkspaces")(interface)
+    assert '"id": 1' in workspaces_raw or '"id":1' in workspaces_raw
+
+    windows_raw = await _get_dbus_method(interface, "GetWindows")(interface)
+    assert "win-1" in windows_raw
+
+    active_raw = await _get_dbus_method(interface, "GetActiveWindow")(interface)
+    assert "win-1" in active_raw
+
+    assert await _get_dbus_method(interface, "SwitchWorkspace")(interface, 2) is True
+    assert await _get_dbus_method(interface, "FocusWindow")(interface, "win-1")
+    assert await _get_dbus_method(interface, "MoveWindowToWorkspace")(interface, "win-1", 2)
+    assert await _get_dbus_method(interface, "ToggleFullscreen")(interface, "")
+    assert await _get_dbus_method(interface, "CloseWindow")(interface, "win-1")
+
+    assert manager.wm.calls == [
+        ("switch_workspace", (2,)),
+        ("focus_window", ("win-1",)),
+        ("move_window_to_workspace", ("win-1", 2)),
+        ("toggle_fullscreen", (None,)),
+        ("close_window", ("win-1",)),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_wm_event_signal_is_wired(env) -> None:
+    _interface, manager = env
+    assert manager.on_wm_event is not None
 
 
 @pytest.mark.asyncio

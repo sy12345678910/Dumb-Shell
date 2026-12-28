@@ -158,11 +158,7 @@ def test_messages_model_and_core_facade_streaming() -> None:
     assert data_changed_calls == [0]
 
     model.replace(
-        [
-            ChatMessageSchema(
-                id=10, session_id="sess-1", role="assistant", content="Привіт"
-            )
-        ]
+        [ChatMessageSchema(id=10, session_id="sess-1", role="assistant", content="Привіт")]
     )
     assert model.rowCount() == 1
     assert model.data(model.index(0, 0), MessagesListModel.MessageIdRole) == 10

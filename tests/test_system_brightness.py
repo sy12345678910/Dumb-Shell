@@ -35,9 +35,7 @@ async def test_get_defaults_without_backlight(monkeypatch, tmp_path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_set_runs_brightnessctl_and_emits_change(
-    backlight, monkeypatch
-) -> None:
+async def test_set_runs_brightnessctl_and_emits_change(backlight, monkeypatch) -> None:
     emitted: list[int] = []
     calls: list[tuple[str, ...]] = []
 

@@ -3,7 +3,6 @@ import inspect
 import logging
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any
 
 from dumb_core.agent_config import AgentConfigStore, AgentRuntimeConfig
 from dumb_core.agent_factory import (
@@ -16,6 +15,7 @@ from dumb_core.agent_factory import (
 from dumb_core.engine_validation import build_prompt_response, parse_approval_request
 from dumb_core.long_term_memory import LongTermMemory
 from dumb_core.session_history import SessionHistoryStore
+from shared.dynamic_types import JsonObject
 from shared.ipc_schemas import (
     ApprovalRequestPayload,
     ProgressPayload,
@@ -38,11 +38,11 @@ ApprovalCallback = Callable[
 class DumbCoreEngine:
     """AI engine facade: owns an AgentFactory and emits live IPC payloads."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913, PLR0917 - DI-style constructor with optional deps
         self,
         model_name: str = "gemma4:e4b",
         provider: str = "ollama",
-        tools: list[Callable[..., Any]] | None = None,
+        tools: list[Callable[..., object]] | None = None,
         on_progress: ProgressCallback | None = None,
         on_approval: ApprovalCallback | None = None,
         on_stream_chunk: StreamChunkCallback | None = None,
@@ -62,7 +62,7 @@ class DumbCoreEngine:
         self._history = SessionHistoryStore()
         self._stopped = False
         self._stop_reason = "Stopped by user"
-        self._run_task: asyncio.Task[Any] | None = None
+        self._run_task: asyncio.Task[object] | None = None
         self._init_lock = asyncio.Lock()
         self._run_lock = asyncio.Lock()
 
@@ -117,7 +117,7 @@ class DumbCoreEngine:
         self,
         callback: ApprovalCallback | None,
     ) -> EngineCallback:
-        async def handle(action_name: str, args: dict[str, Any], session_id: str) -> ApprovalResult:
+        async def handle(action_name: str, args: JsonObject, session_id: str) -> ApprovalResult:
             if callback is None:
                 return ApprovalResult(approved=False)
             payload = parse_approval_request(action_name, args, session_id)

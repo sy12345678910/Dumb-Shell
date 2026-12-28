@@ -1,7 +1,7 @@
 import asyncio
 import inspect
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 
 from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
 
@@ -11,10 +11,8 @@ WmEventCallback = Callable[[WmEventSchema], Awaitable[None] | None]
 class BaseWmAdapter(ABC):
     """Abstract base adapter providing a unified IPC interface for Wayland compositors."""
 
-    @property
-    @abstractmethod
-    def name(self) -> str:
-        """Return the lowercase identifier of the compositor (e.g. 'hyprland', 'sway')."""
+    name: str
+    """Lowercase compositor identifier (e.g. 'hyprland', 'sway')."""
 
     @abstractmethod
     async def get_workspaces(self) -> list[WorkspaceSchema]:
@@ -58,11 +56,7 @@ class BaseWmAdapter(ABC):
         if not query:
             return []
         windows = await self.get_windows()
-        return [
-            win
-            for win in windows
-            if query in win.app_id.lower() or query in win.title.lower()
-        ]
+        return [win for win in windows if query in win.app_id.lower() or query in win.title.lower()]
 
     @staticmethod
     async def _send_socket_request(socket_path: str, payload: bytes) -> bytes:
@@ -79,7 +73,7 @@ class BaseWmAdapter(ABC):
     @staticmethod
     async def _stream_socket_lines(
         socket_path: str, payload: bytes | None = None
-    ) -> AsyncIterator[str]:
+    ) -> AsyncGenerator[str, None]:
         """Yield decoded UTF-8 lines from a UNIX socket, optionally after writing `payload`."""
         reader, writer = await asyncio.open_unix_connection(socket_path)
         try:

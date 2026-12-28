@@ -7,11 +7,11 @@ import os
 from collections.abc import Callable, Iterator
 from functools import wraps
 from pathlib import Path
-from typing import Any
 
 from pydantic_ai import RunContext
 
 from dumb_core.agent_factory import SECRET_ARG_MARKERS, EngineDeps, mask_secret_args
+from shared.dynamic_types import JsonObject
 
 MAX_SEARCH_RESULTS = 500
 MAX_SEARCH_DEPTH = 10
@@ -46,20 +46,18 @@ def bounded_file_walk(
 
 def system_tool(
     *, approval: bool = False
-) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+) -> Callable[[Callable[..., object]], Callable[..., object]]:
     """Decorate a shell tool with approval gating and progress events."""
 
-    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+    def decorator(func: Callable[..., object]) -> Callable[..., object]:
         action_name = func.__name__
         doc = inspect.getdoc(func) or ""
         activity = doc.split(". ", maxsplit=1)[0].rstrip(".") or action_name
 
         @wraps(func)
-        async def wrapper(ctx: RunContext[EngineDeps], *args: Any, **kwargs: Any) -> Any:
+        async def wrapper(ctx: RunContext[EngineDeps], *args: object, **kwargs: object) -> object:
             if approval:
-                outcome = await ctx.deps.request_approval(
-                    action_name, _approval_args(func, kwargs)
-                )
+                outcome = await ctx.deps.request_approval(action_name, _approval_args(func, kwargs))
                 if not outcome:
                     reason = "Approval timed out" if outcome.timed_out else "Rejected by user"
                     await ctx.deps.report("rejected", reason)
@@ -103,33 +101,34 @@ def system_tool(
             await ctx.deps.report("completed", message)
             return outcome
 
-        wrapper._is_system_tool = True
+        # Marker read dynamically by AgentFactory.load_tools_from_dir.
+        wrapper._is_system_tool = True  # pyright: ignore[reportAttributeAccessIssue]
         return wrapper
 
     return decorator
 
 
-def _arg_repr(name: str, value: Any) -> str:
+def _arg_repr(name: str, value: object) -> str:
     if any(secret in name.lower() for secret in SECRET_ARG_MARKERS):
         return "'[hidden]'"
     return repr(value)
 
 
-def _signature_params(func: Callable[..., Any]) -> dict[str, inspect.Parameter]:
+def _signature_params(func: Callable[..., object]) -> dict[str, inspect.Parameter]:
     try:
         return dict(inspect.signature(func).parameters)
     except (TypeError, ValueError):
         return {}
 
 
-def _secret_param_name(func: Callable[..., Any]) -> str | None:
+def _secret_param_name(func: Callable[..., object]) -> str | None:
     for name in _signature_params(func):
         if any(marker in name.lower() for marker in SECRET_ARG_MARKERS):
             return name
     return None
 
 
-def _approval_args(func: Callable[..., Any], kwargs: dict[str, Any]) -> dict[str, Any]:
+def _approval_args(func: Callable[..., object], kwargs: JsonObject) -> JsonObject:
     """Approval args always include secret params (empty if omitted by the model)
     so the UI can detect that user input is required."""
     args = dict(kwargs)
@@ -140,7 +139,7 @@ def _approval_args(func: Callable[..., Any], kwargs: dict[str, Any]) -> dict[str
 
 
 def _inject_user_input(
-    func: Callable[..., Any], kwargs: dict[str, Any], user_input: str
+    func: Callable[..., object], kwargs: JsonObject, user_input: str
 ) -> None:
     """Pass approval dialog input into the tool's secret parameter."""
     if not user_input:
@@ -150,7 +149,10 @@ def _inject_user_input(
         kwargs[name] = user_input
 
 
-async def exec_capture(args: list[str], timeout: float) -> dict[str, Any]:
+async def exec_capture(
+    args: list[str],
+    timeout: float,  # noqa: ASYNC109 - deliberate helper parameter
+) -> JsonObject:
     """Run a command via exec (no shell) and capture output.
 
     On timeout the subprocess is killed and reaped before returning.

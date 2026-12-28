@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 from collections.abc import Callable, Coroutine
 from typing import Any
 
@@ -67,16 +68,12 @@ class _OperationRunnable(QRunnable):
         self._emit_succeeded(result)
 
     def _emit_succeeded(self, result: Any) -> None:
-        try:
+        with contextlib.suppress(RuntimeError):
             self.signals.succeeded.emit(result)
-        except RuntimeError:
-            pass  
 
     def _emit_failed(self, error: str) -> None:
-        try:
+        with contextlib.suppress(RuntimeError):
             self.signals.failed.emit(error)
-        except RuntimeError:
-            pass
 
 
 class AsyncOperationRunner(QObject):

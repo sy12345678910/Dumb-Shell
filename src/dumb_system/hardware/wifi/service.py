@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 
 from dumb_system.hardware.wifi.actions import WifiActions
 from dumb_system.hardware.wifi.methods import query_radio_enabled
@@ -15,7 +16,7 @@ _RADIO_WAKEUP_DELAY = 1.5
 
 
 class WifiService:
-    def __init__(self, on_change) -> None:
+    def __init__(self, on_change: Callable[[WifiStatusSchema], None]) -> None:
         self._on_change = on_change
         self._enabled = True
         self._scan = WifiScanResult()
@@ -78,9 +79,7 @@ class WifiService:
 
         ok = await self._actions.set_radio(enabled)
         if enabled:
-            self._wakeup_task = asyncio.get_running_loop().create_task(
-                self._delayed_rescan()
-            )
+            self._wakeup_task = asyncio.get_running_loop().create_task(self._delayed_rescan())
         else:
             await self.refresh(rescan=False)
         return ok

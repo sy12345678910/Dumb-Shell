@@ -4,6 +4,7 @@ from typing import Any
 
 from dbus_fast import Message, MessageType
 from dbus_fast.aio import MessageBus
+from pydantic import TypeAdapter
 
 from shared.dbus_service_names import (
     DBUS_SYSTEM_INTERFACE_NAME,
@@ -11,6 +12,10 @@ from shared.dbus_service_names import (
     DBUS_SYSTEM_SERVICE_NAME,
 )
 from shared.system_schemas import AudioStateSchema, WifiStatusSchema
+from shared.wm_schemas import WindowSchema, WorkspaceSchema
+
+_WORKSPACE_LIST = TypeAdapter(list[WorkspaceSchema])
+_WINDOW_LIST = TypeAdapter(list[WindowSchema])
 
 
 class DumbSystemClient:
@@ -80,9 +85,7 @@ class DumbSystemClient:
         return WifiStatusSchema.model_validate_json(raw)
 
     async def connect_wifi(self, ssid: str, password: str = "") -> bool:
-        return bool(
-            await self._call("ConnectWifi", "ss", [ssid, password])
-        )
+        return bool(await self._call("ConnectWifi", "ss", [ssid, password]))
 
     async def disconnect_wifi(self, ssid: str) -> bool:
         return bool(await self._call("DisconnectWifi", "s", [ssid]))
@@ -98,6 +101,35 @@ class DumbSystemClient:
 
     async def start_terminal(self, cwd: str) -> bool:
         return bool(await self._call("StartTerminal", "s", [cwd]))
+
+    async def get_workspaces(self) -> list[WorkspaceSchema]:
+        raw = await self._call("GetWorkspaces", "", [])
+        return _WORKSPACE_LIST.validate_json(raw)
+
+    async def get_windows(self) -> list[WindowSchema]:
+        raw = await self._call("GetWindows", "", [])
+        return _WINDOW_LIST.validate_json(raw)
+
+    async def get_active_window(self) -> WindowSchema | None:
+        raw = await self._call("GetActiveWindow", "", [])
+        if not raw:
+            return None
+        return WindowSchema.model_validate_json(raw)
+
+    async def switch_workspace(self, workspace_id: int) -> bool:
+        return bool(await self._call("SwitchWorkspace", "i", [int(workspace_id)]))
+
+    async def focus_window(self, window_id: str) -> bool:
+        return bool(await self._call("FocusWindow", "s", [window_id]))
+
+    async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
+        return bool(await self._call("MoveWindowToWorkspace", "si", [window_id, workspace_id]))
+
+    async def toggle_fullscreen(self, window_id: str = "") -> bool:
+        return bool(await self._call("ToggleFullscreen", "s", [window_id]))
+
+    async def close_window(self, window_id: str) -> bool:
+        return bool(await self._call("CloseWindow", "s", [window_id]))
 
     async def __aenter__(self) -> "DumbSystemClient":
         await self.connect()

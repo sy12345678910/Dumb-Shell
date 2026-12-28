@@ -6,9 +6,7 @@ from collections.abc import Awaitable, Callable
 
 from dumb_system.wm.parsers.sway_parser import encode_message
 
-Handler = Callable[
-    [asyncio.StreamReader, asyncio.StreamWriter], Awaitable[None]
-]
+Handler = Callable[[asyncio.StreamReader, asyncio.StreamWriter], Awaitable[None]]
 
 
 @contextlib.asynccontextmanager
@@ -23,10 +21,8 @@ async def serve_unix(path, handler: Handler):
             await handler(reader, writer)
         finally:
             writer.close()
-            try:
+            with contextlib.suppress(OSError):
                 await writer.wait_closed()
-            except OSError:
-                pass
 
     server = await asyncio.start_unix_server(handle, path=str(path))
     try:

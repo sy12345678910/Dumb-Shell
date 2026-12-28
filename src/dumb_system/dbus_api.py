@@ -1,4 +1,5 @@
 import asyncio
+import json
 from typing import Annotated
 
 from dbus_fast.aio import MessageBus
@@ -12,6 +13,7 @@ from shared.dbus_service_names import (
     DBUS_SYSTEM_SERVICE_NAME,
 )
 from shared.system_schemas import AudioStateSchema, WifiStatusSchema
+from shared.wm_schemas import WmEventSchema
 
 DBusStr = Annotated[str, DBusSignature("s")]
 DBusBool = Annotated[bool, DBusSignature("b")]
@@ -27,6 +29,7 @@ class SystemInterface(ServiceInterface):
         self._manager.on_audio_change = self._emit_audio_changed
         self._manager.on_brightness_change = self._emit_brightness_changed
         self._manager.on_wifi_change = self._emit_wifi_changed
+        self._manager.on_wm_event = self._emit_wm_changed
 
     async def start(self) -> None:
         await self._manager.start()
@@ -87,6 +90,41 @@ class SystemInterface(ServiceInterface):
     async def StartTerminal(self, cwd: DBusStr) -> DBusBool:
         return await self._manager.start_terminal(cwd)
 
+    @method()
+    async def GetWorkspaces(self) -> DBusStr:
+        workspaces = await self._manager.wm.get_workspaces()
+        return json.dumps([w.model_dump() for w in workspaces])
+
+    @method()
+    async def GetWindows(self) -> DBusStr:
+        windows = await self._manager.wm.get_windows()
+        return json.dumps([w.model_dump() for w in windows])
+
+    @method()
+    async def GetActiveWindow(self) -> DBusStr:
+        window = await self._manager.wm.get_active_window()
+        return window.model_dump_json() if window is not None else ""
+
+    @method()
+    async def SwitchWorkspace(self, workspace_id: DBusInt) -> DBusBool:
+        return await self._manager.wm.switch_workspace(workspace_id)
+
+    @method()
+    async def FocusWindow(self, window_id: DBusStr) -> DBusBool:
+        return await self._manager.wm.focus_window(window_id)
+
+    @method()
+    async def MoveWindowToWorkspace(self, window_id: DBusStr, workspace_id: DBusInt) -> DBusBool:
+        return await self._manager.wm.move_window_to_workspace(window_id, workspace_id)
+
+    @method()
+    async def ToggleFullscreen(self, window_id: DBusStr = "") -> DBusBool:
+        return await self._manager.wm.toggle_fullscreen(window_id or None)
+
+    @method()
+    async def CloseWindow(self, window_id: DBusStr) -> DBusBool:
+        return await self._manager.wm.close_window(window_id)
+
     @signal()
     def AudioChanged(self, payload_json: DBusStr) -> DBusStr:
         return payload_json
@@ -98,6 +136,13 @@ class SystemInterface(ServiceInterface):
     @signal()
     def WifiChanged(self, payload_json: DBusStr) -> DBusStr:
         return payload_json
+
+    @signal()
+    def WmChanged(self, payload_json: DBusStr) -> DBusStr:
+        return payload_json
+
+    def _emit_wm_changed(self, event: WmEventSchema) -> None:
+        self.WmChanged(event.model_dump_json())
 
     def _emit_audio_changed(self, state: AudioStateSchema) -> None:
         self.AudioChanged(state.model_dump_json())

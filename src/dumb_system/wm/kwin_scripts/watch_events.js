@@ -1,7 +1,10 @@
 function project(w) {
     if (!w) return null;
     var d = null;
-    try { d = w.desktop ? w.desktop.id : null; } catch (e) {}
+    try {
+        if (w.desktops && w.desktops.length) d = w.desktops[0].id;
+        else if (w.desktop) d = w.desktop.id;
+    } catch (e) {}
     return {
         id: String(w.internalId || ""),
         app_id: String(w.resourceClass || w.resourceName || ""),

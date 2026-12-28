@@ -1,3 +1,5 @@
+import types
+
 from dumb_db.chat_db.connection import DatabaseConnection
 from dumb_db.chat_db.memory_repo import MemoryRepository
 from dumb_db.chat_db.message_repo import MessageRepository
@@ -18,7 +20,12 @@ class ChatUnitOfWork:
         self.memories = MemoryRepository(db)
         return self
 
-    async def __aexit__(self, exc_type, exc, traceback) -> None:
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: types.TracebackType | None,
+    ) -> None:
         if exc_type is None:
             await self.commit()
         else:

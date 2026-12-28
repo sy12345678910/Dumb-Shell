@@ -5,8 +5,7 @@ from pathlib import Path
 _NAME_RE = re.compile(r"^[a-zA-Z0-9_-]+$")
 
 DEFAULT_SNAPSHOT_DIR = (
-    Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser()
-    / "dumb_shell"
+    Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser() / "dumb_shell"
 )
 
 

@@ -76,8 +76,8 @@ src/
   - Keep `facades_for_qml/` thin: delegate state, formatting, and business logic to dedicated service modules (do not grow files like `core_facade.py` with inline state/pipeline classes).
 - **`dumb-system` (`dumb_system.system_endpoint:main`):** Hardware daemon hosting asyncio drivers.
   - D-Bus interface: `org.dumbshell.System` at `/org/dumbshell/System`.
-  - Methods: `Ping`, `GetAudioState`, `SetVolume`, `ToggleMute`, `GetBrightness`, `SetBrightness`, `GetWifiStatus`, `ConnectWifi`, `DisconnectWifi`, `SetWifiRadio`, `RefreshWifi`, `PowerAction`, `StartTerminal`.
-  - Signals: `AudioChanged(payload_json)`, `BrightnessChanged(value)`, `WifiChanged(payload_json)` — payloads are `shared/system_schemas.py` pydantic models serialized to JSON.
+  - Methods: `Ping`, `GetAudioState`, `SetVolume`, `ToggleMute`, `GetBrightness`, `SetBrightness`, `GetWifiStatus`, `ConnectWifi`, `DisconnectWifi`, `SetWifiRadio`, `RefreshWifi`, `PowerAction`, `StartTerminal`, `GetWorkspaces`, `GetWindows`, `GetActiveWindow`, `SwitchWorkspace`, `FocusWindow`, `MoveWindowToWorkspace`, `ToggleFullscreen`, `CloseWindow`.
+  - Signals: `AudioChanged(payload_json)`, `BrightnessChanged(value)`, `WifiChanged(payload_json)`, `WmChanged(payload_json)` — payloads are pydantic models (`shared/system_schemas.py`, `shared/wm_schemas.py`) serialized to JSON.
   - `SystemManager` (`hardware/manager.py`) owns `AudioController`, `BrightnessController`, `WifiService`, `PowerController`; `SystemInterface.start()` boots them on the server loop.
   - `wm/` hosts `BaseWmAdapter` implementations for Wayland compositors (hyprland, sway/i3, niri); `create_wm_adapter()` lazily imports only the detected adapter and returns `NullWmAdapter` for anything else — never return `None`.
   - UI talks to it via `dumb_ui/api_client/system_adapter.py` (`SystemDBusAdapter`, QtDBus) behind `SystemFacade` (`facades_for_qml/system_facade.py`, exposed as `sysFacade`).

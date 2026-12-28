@@ -64,8 +64,10 @@ def parse_event(line: str) -> WmEventSchema | None:
     if name in ("Ok", "Err"):
         return None
     lowered = name.lower()
-    event_type = "window" if any(h in lowered for h in _WINDOW_EVENT_HINTS) else (
-        "workspace" if any(h in lowered for h in _WORKSPACE_EVENT_HINTS) else name
+    event_type = (
+        "window"
+        if any(h in lowered for h in _WINDOW_EVENT_HINTS)
+        else ("workspace" if any(h in lowered for h in _WORKSPACE_EVENT_HINTS) else name)
     )
     workspace_id: int | None = None
     window_id_value: str | None = None

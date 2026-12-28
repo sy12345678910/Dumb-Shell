@@ -10,14 +10,15 @@ import contextlib
 import json
 import logging
 import os
+from typing import Any
 
 from dumb_system.wm.base_wm import BaseWmAdapter, WmEventCallback
 from dumb_system.wm.parsers.niri_parser import (
     parse_event,
     parse_window,
     parse_workspace,
-    window_id,
 )
+from dumb_system.wm.parsers.niri_parser import window_id as parse_window_id
 from shared.wm_schemas import WindowSchema, WorkspaceSchema
 
 logger = logging.getLogger(__name__)
@@ -34,24 +35,24 @@ class NiriAdapter(BaseWmAdapter):
 
     name = "niri"
 
-    async def _request(self, request: str | dict):
-        path = _socket_path()
-        if not path:
-            return None
-        stream = self._stream_socket_lines(
-            path, (json.dumps(request) + "\n").encode()
-        )
+    async def _roundtrip(self, path: str, request: str | dict) -> str | None:
+        stream = self._stream_socket_lines(path, (json.dumps(request) + "\n").encode())
         try:
-            try:
-                line = await asyncio.wait_for(anext(stream), timeout=_REQUEST_TIMEOUT)
-            except (OSError, StopAsyncIteration, TimeoutError):
-                return None
+            return await asyncio.wait_for(anext(stream), timeout=_REQUEST_TIMEOUT)
+        except (OSError, StopAsyncIteration, TimeoutError):
+            return None
         finally:
             await stream.aclose()
+
+    async def _request(self, request: str | dict) -> Any:
+        path = _socket_path()
+        line = await self._roundtrip(path, request) if path else None
+        if line is None:
+            return None
         try:
             reply = json.loads(line)
         except json.JSONDecodeError:
-            return None
+            reply = None
         if not isinstance(reply, dict):
             return None
         if "Err" in reply:
@@ -69,22 +70,16 @@ class NiriAdapter(BaseWmAdapter):
         return [w for w in (parse_window(r) for r in raw["Windows"]) if w]
 
     async def get_workspaces(self) -> list[WorkspaceSchema]:
-        workspaces_raw, windows = await asyncio.gather(
-            self._request("Workspaces"), self._windows()
-        )
+        workspaces_raw, windows = await asyncio.gather(self._request("Workspaces"), self._windows())
         if not isinstance(workspaces_raw, dict):
             return []
         raw_list = workspaces_raw.get("Workspaces")
         if not isinstance(raw_list, list):
             return []
-        return [
-            parse_workspace(w, windows) for w in raw_list if isinstance(w, dict)
-        ]
+        return [parse_workspace(w, windows) for w in raw_list if isinstance(w, dict)]
 
     async def switch_workspace(self, workspace_id: int) -> bool:
-        return await self._action(
-            {"FocusWorkspace": {"reference": {"Id": workspace_id}}}
-        )
+        return await self._action({"FocusWorkspace": {"reference": {"Id": workspace_id}}})
 
     async def get_windows(self) -> list[WindowSchema]:
         return await self._windows()
@@ -98,31 +93,29 @@ class NiriAdapter(BaseWmAdapter):
             return None
         return parse_window(focused)
 
-    async def focus_window(self, window_id_str: str) -> bool:
-        wid = window_id(window_id_str)
+    async def focus_window(self, window_id: str) -> bool:
+        wid = parse_window_id(window_id)
         if wid is None:
             return False
         return await self._action({"FocusWindow": {"id": wid}})
 
-    async def move_window_to_workspace(
-        self, window_id_str: str, workspace_id: int
-    ) -> bool:
+    async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
         return await self._action(
             {
                 "MoveWindowToWorkspace": {
-                    "window_id": window_id(window_id_str),
+                    "window_id": parse_window_id(window_id),
                     "reference": {"Id": workspace_id},
                     "focus": False,
                 }
             }
         )
 
-    async def toggle_fullscreen(self, window_id_str: str | None = None) -> bool:
-        wid = window_id(window_id_str) if window_id_str else None
+    async def toggle_fullscreen(self, window_id: str | None = None) -> bool:
+        wid = parse_window_id(window_id) if window_id else None
         return await self._action({"FullscreenWindow": {"id": wid}})
 
-    async def close_window(self, window_id_str: str) -> bool:
-        return await self._action({"CloseWindow": {"id": window_id(window_id_str)}})
+    async def close_window(self, window_id: str) -> bool:
+        return await self._action({"CloseWindow": {"id": parse_window_id(window_id)}})
 
     async def listen_events(self, callback: WmEventCallback) -> None:
         path = _socket_path()

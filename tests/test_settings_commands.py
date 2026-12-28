@@ -66,9 +66,7 @@ def test_set_setting_value_accent_preset_syncs_color() -> None:
     assert updated.accent_preset == "crimson"
     assert updated.accent_color == ACCENT_PRESETS["crimson"][1]  # dark variant
 
-    light = SetSettingValueCommand(
-        SettingsSchema(is_dark=False), "accent_preset", "emerald"
-    )
+    light = SetSettingValueCommand(SettingsSchema(is_dark=False), "accent_preset", "emerald")
     updated_light = light.execute()
     assert updated_light.accent_color == ACCENT_PRESETS["emerald"][0]  # light variant
 

@@ -21,8 +21,8 @@ class KwinAdapter(BaseWmAdapter):
         self._bridge = KwinBridge()
 
     async def _desktops(self) -> list[tuple[int, str, str]]:
-        """Return [(position0, uuid, name)] from /VirtualDesktopManager."""
-        raw = await self._bridge.call(VDM_PATH, VDM_IFACE, "desktops", "", [])
+        """Return [(position0, uuid, name)] from the VDM `desktops` property."""
+        raw = await self._bridge.get_property(VDM_PATH, VDM_IFACE, "desktops")
         return [(int(pos), str(uid), str(name)) for pos, uid, name in raw or []]
 
     async def _desktop_uuid_map(self) -> dict[str, int]:
@@ -44,7 +44,7 @@ class KwinAdapter(BaseWmAdapter):
     async def get_workspaces(self) -> list[WorkspaceSchema]:
         desktops, current, windows = await asyncio.gather(
             self._desktops(),
-            self._bridge.call(VDM_PATH, VDM_IFACE, "current", "", []),
+            self._bridge.get_property(VDM_PATH, VDM_IFACE, "current"),
             self.get_windows(),
         )
         counts: dict[int, int] = {}
@@ -69,7 +69,7 @@ class KwinAdapter(BaseWmAdapter):
         if target is None:
             return False
         try:
-            await self._bridge.call(VDM_PATH, VDM_IFACE, "setCurrent", "s", [target])
+            await self._bridge.set_property(VDM_PATH, VDM_IFACE, "current", "s", target)
             return True
         except RuntimeError:
             return False
@@ -91,10 +91,7 @@ class KwinAdapter(BaseWmAdapter):
 
     async def _action(self, op: str, window_id: str, arg: str = "") -> bool:
         return (
-            await self._bridge.run_script(
-                "window_action.js", wid=window_id, op=op, arg=arg
-            )
-            == "ok"
+            await self._bridge.run_script("window_action.js", wid=window_id, op=op, arg=arg) == "ok"
         )
 
     async def focus_window(self, window_id: str) -> bool:
@@ -121,7 +118,10 @@ class KwinAdapter(BaseWmAdapter):
         plugin = await self._bridge.start_events("watch_events.js")
         try:
             while True:
-                data = await self._bridge.callback.events.get()
+                queue = self._bridge.callback.events
+                if queue is None:
+                    return
+                data = await queue.get()
                 event = data.get("event")
                 if isinstance(event, dict):
                     await self._dispatch_event(

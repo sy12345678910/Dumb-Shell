@@ -10,6 +10,7 @@ from shared.dbus_service_names import (
     DBUS_SYSTEM_SERVICE_NAME,
 )
 from shared.system_schemas import AudioStateSchema, WifiStatusSchema
+from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
 
 
 class SystemDBusAdapter(QObject):
@@ -22,6 +23,10 @@ class SystemDBusAdapter(QObject):
     audio_changed = Signal(object)
     brightness_changed = Signal(int)
     wifi_changed = Signal(object)
+    wm_event_changed = Signal(object)
+    workspaces_ready = Signal(object)
+    windows_ready = Signal(object)
+    active_window_ready = Signal(object)
     error_occurred = Signal(str)
 
     def __init__(
@@ -49,6 +54,10 @@ class SystemDBusAdapter(QObject):
             "BrightnessChanged",
             lambda raw: self._on_brightness_raw(raw),
         )
+        self._requester.subscribe(
+            "WmChanged",
+            lambda raw: self._parse_and_emit(WmEventSchema, raw, self.wm_event_changed),
+        )
 
     def refresh(self) -> None:
         self.get_audio_state()
@@ -58,9 +67,7 @@ class SystemDBusAdapter(QObject):
     def get_audio_state(self) -> None:
         self._requester.call_async(
             "GetAudioState",
-            on_ok=lambda raw: self._parse_and_emit(
-                AudioStateSchema, raw, self.audio_changed
-            ),
+            on_ok=lambda raw: self._parse_and_emit(AudioStateSchema, raw, self.audio_changed),
             on_err=self.error_occurred.emit,
         )
 
@@ -74,9 +81,7 @@ class SystemDBusAdapter(QObject):
     def get_wifi_status(self) -> None:
         self._requester.call_async(
             "GetWifiStatus",
-            on_ok=lambda raw: self._parse_and_emit(
-                WifiStatusSchema, raw, self.wifi_changed
-            ),
+            on_ok=lambda raw: self._parse_and_emit(WifiStatusSchema, raw, self.wifi_changed),
             on_err=self.error_occurred.emit,
         )
 
@@ -106,6 +111,60 @@ class SystemDBusAdapter(QObject):
 
     def start_terminal(self, cwd: str) -> None:
         self._call("StartTerminal", cwd)
+
+    def get_workspaces(self) -> None:
+        self._requester.call_async(
+            "GetWorkspaces",
+            on_ok=lambda raw: self._emit_model_list(raw, WorkspaceSchema, self.workspaces_ready),
+            on_err=self.error_occurred.emit,
+        )
+
+    def get_windows(self) -> None:
+        self._requester.call_async(
+            "GetWindows",
+            on_ok=lambda raw: self._emit_model_list(raw, WindowSchema, self.windows_ready),
+            on_err=self.error_occurred.emit,
+        )
+
+    def get_active_window(self) -> None:
+        self._requester.call_async(
+            "GetActiveWindow",
+            on_ok=lambda raw: self._emit_model_or_none(raw, WindowSchema, self.active_window_ready),
+            on_err=self.error_occurred.emit,
+        )
+
+    def switch_workspace(self, workspace_id: int) -> None:
+        self._call("SwitchWorkspace", int(workspace_id))
+
+    def focus_window(self, window_id: str) -> None:
+        self._call("FocusWindow", window_id)
+
+    def move_window_to_workspace(self, window_id: str, workspace_id: int) -> None:
+        self._call("MoveWindowToWorkspace", window_id, int(workspace_id))
+
+    def toggle_fullscreen(self, window_id: str = "") -> None:
+        self._call("ToggleFullscreen", window_id)
+
+    def close_window(self, window_id: str) -> None:
+        self._call("CloseWindow", window_id)
+
+    def _emit_model_list(self, raw_json: str, schema_cls: type[BaseModel], target: Signal) -> None:
+        try:
+            items = json.loads(raw_json)
+            target.emit([schema_cls.model_validate(item) for item in items])
+        except (ValidationError, ValueError, TypeError) as exc:
+            self.error_occurred.emit(str(exc))
+
+    def _emit_model_or_none(
+        self, raw_json: str, schema_cls: type[BaseModel], target: Signal
+    ) -> None:
+        if not raw_json:
+            target.emit(None)
+            return
+        try:
+            target.emit(schema_cls.model_validate_json(raw_json))
+        except ValidationError as exc:
+            self.error_occurred.emit(str(exc))
 
     def _call(self, method: str, *args: object) -> None:
         self._requester.call_async(

@@ -2,13 +2,13 @@
 
 import asyncio
 
-from fake_db import FakeDbClient, SyncRunner
 from PySide6.QtCore import QCoreApplication
 
 import dumb_ui.chat.chat as chat_module
 from dumb_ui.chat.chat import ChatService
 from dumb_ui.chat.message import MessagesListModel
 from dumb_ui.chat.session import SessionsListModel
+from fake_db import FakeDbClient, SyncRunner
 
 
 def _ensure_qt_app() -> QCoreApplication:
@@ -42,10 +42,7 @@ def test_chat_service_create_send_select_delete(monkeypatch) -> None:
     assert service.selected_session_title == "Перше повідомлення"
     assert service.messages_model.rowCount() == 1
     idx = service.messages_model.index(0, 0)
-    assert (
-        service.messages_model.data(idx, MessagesListModel.ContentRole)
-        == "Перше повідомлення"
-    )
+    assert service.messages_model.data(idx, MessagesListModel.ContentRole) == "Перше повідомлення"
 
     session_id = service.selected_session_id
 
@@ -108,7 +105,7 @@ def test_chat_service_refresh_sessions_and_errors(monkeypatch) -> None:
     client = FakeDbClient()
     service = _make_service(monkeypatch, client)
 
-    asyncio.run(client.create_chat(session_id="s-a", title="А"))
+    asyncio.run(client.create_chat(session_id="s-a", title="А"))  # noqa: RUF001 - intentional Cyrillic test data
     asyncio.run(client.create_chat(session_id="s-b", title="Б"))
 
     service.refresh_sessions()
@@ -117,12 +114,10 @@ def test_chat_service_refresh_sessions_and_errors(monkeypatch) -> None:
 
     # sessions model exposes titles
     titles = {
-        service.sessions_model.data(
-            service.sessions_model.index(i, 0), SessionsListModel.TitleRole
-        )
+        service.sessions_model.data(service.sessions_model.index(i, 0), SessionsListModel.TitleRole)
         for i in range(2)
     }
-    assert titles == {"А", "Б"}
+    assert titles == {"А", "Б"}  # noqa: RUF001 - intentional Cyrillic test data
 
     # storage failure surfaces through error_text
     client.fail_with = RuntimeError("db offline")

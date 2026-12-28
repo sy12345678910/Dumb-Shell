@@ -23,9 +23,7 @@ def _entry_to_dict(entry: MemoryEntrySchema) -> dict[str, Any]:
 
 
 @system_tool()
-async def remember_fact(
-    ctx: RunContext[EngineDeps], fact: str
-) -> dict[str, Any]:
+async def remember_fact(ctx: RunContext[EngineDeps], fact: str) -> dict[str, Any]:
     """Save a fact about the user or their environment to long-term memory.
     Use for preferences, names, paths, projects — anything worth remembering
     across chat sessions."""
@@ -37,9 +35,7 @@ async def remember_fact(
 
 
 @system_tool()
-async def recall_memories(
-    ctx: RunContext[EngineDeps], query: str = ""
-) -> list[dict[str, Any]]:
+async def recall_memories(ctx: RunContext[EngineDeps], query: str = "") -> list[dict[str, Any]]:
     """Search long-term memory. Pass a keyword to filter by content,
     or leave empty to list all remembered facts."""
     memory = ctx.deps.memory
@@ -50,9 +46,7 @@ async def recall_memories(
 
 
 @system_tool()
-async def forget_memory(
-    ctx: RunContext[EngineDeps], memory_id: int
-) -> dict[str, Any]:
+async def forget_memory(ctx: RunContext[EngineDeps], memory_id: int) -> dict[str, Any]:
     """Delete a long-term memory entry by its id."""
     memory = ctx.deps.memory
     if memory is None:

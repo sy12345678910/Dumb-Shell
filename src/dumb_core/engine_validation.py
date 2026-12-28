@@ -18,9 +18,7 @@ def parse_approval_request(
         action_id=uuid.uuid4().hex,
         action_name=action_name,
         args_json=json.dumps(mask_secret_args(args), ensure_ascii=False, default=str),
-        requires_input=any(
-            marker in key.lower() for key in args for marker in SECRET_ARG_MARKERS
-        ),
+        requires_input=any(marker in key.lower() for key in args for marker in SECRET_ARG_MARKERS),
     )
 
 

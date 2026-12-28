@@ -63,7 +63,7 @@ class Localization(QObject):
         translator.deleteLater()
 
 
-def main():
+def main() -> None:
     app = QGuiApplication(sys.argv)
     engine = QQmlApplicationEngine()
     set_facades(engine, app)

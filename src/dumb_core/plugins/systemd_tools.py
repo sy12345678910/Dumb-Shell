@@ -9,9 +9,7 @@ from dumb_core.plugins._toolkit import exec_capture, system_tool
 
 
 @system_tool()
-async def get_service_status(
-    ctx: RunContext[EngineDeps], service_name: str
-) -> dict[str, Any]:
+async def get_service_status(ctx: RunContext[EngineDeps], service_name: str) -> dict[str, Any]:
     """Get the status of a systemd service (active/inactive/failed).
     Example: service_name='nginx'."""
     result = await exec_capture(["systemctl", "is-active", service_name], timeout=10.0)

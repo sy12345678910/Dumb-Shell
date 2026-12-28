@@ -58,9 +58,7 @@ async def test_connect_saved_network_uses_con_up(nmcli) -> None:
 
     action_calls = [c for c in nmcli["calls"] if c[1:2] in (("con",), ("dev",))]
     assert ("nmcli", "con", "up", "HomeNet") in action_calls
-    assert (
-        "nmcli", "dev", "wifi", "connect", "NewNet", "password", "secret"
-    ) in action_calls
+    assert ("nmcli", "dev", "wifi", "connect", "NewNet", "password", "secret") in action_calls
     await service.aclose()
 
 

@@ -5,6 +5,7 @@ Protocol packing and tree/event parsing live in `wm/parsers/sway_parser.py`;
 """
 
 import asyncio
+import contextlib
 import glob
 import json
 import logging
@@ -65,18 +66,21 @@ class I3WmAdapter(BaseWmAdapter):
                     return matches[0]
         return None
 
-    async def _ipc(self, msg_type: int, payload: bytes = b"") -> bytes | None:
-        path = self._socket_path()
-        if path is None:
-            logger.debug("No %s socket found for %s", self.name, self.socket_env)
-            return None
+    async def _connect(self, path: str) -> tuple[asyncio.StreamReader, asyncio.StreamWriter] | None:
         try:
-            reader, writer = await asyncio.wait_for(
-                asyncio.open_unix_connection(path), timeout=2.0
-            )
+            return await asyncio.wait_for(asyncio.open_unix_connection(path), timeout=2.0)
         except OSError:
             logger.debug("Cannot connect to %s socket %s", self.name, path)
             return None
+
+    async def _ipc(self, msg_type: int, payload: bytes = b"") -> bytes | None:
+        path = self._socket_path()
+        conn = await self._connect(path) if path else None
+        if conn is None:
+            if path is None:
+                logger.debug("No %s socket found for %s", self.name, self.socket_env)
+            return None
+        reader, writer = conn
         try:
             writer.write(encode_message(msg_type, payload))
             await writer.drain()
@@ -90,10 +94,8 @@ class I3WmAdapter(BaseWmAdapter):
             return None
         finally:
             writer.close()
-            try:
+            with contextlib.suppress(OSError):
                 await writer.wait_closed()
-            except OSError:
-                pass
 
     async def _command(self, command: str) -> bool:
         return await self._ipc(TYPE_COMMAND, command.encode()) is not None
@@ -154,8 +156,7 @@ class I3WmAdapter(BaseWmAdapter):
 
     async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
         return await self._command(
-            f"[con_id={window_id}] move container to workspace "
-            f"{self._workspace_ref(workspace_id)}"
+            f"[con_id={window_id}] move container to workspace {self._workspace_ref(workspace_id)}"
         )
 
     async def toggle_fullscreen(self, window_id: str | None = None) -> bool:
@@ -174,9 +175,7 @@ class I3WmAdapter(BaseWmAdapter):
         except OSError:
             return
         try:
-            writer.write(
-                encode_message(TYPE_SUBSCRIBE, json.dumps(SUBSCRIBE_EVENTS).encode())
-            )
+            writer.write(encode_message(TYPE_SUBSCRIBE, json.dumps(SUBSCRIBE_EVENTS).encode()))
             await writer.drain()
             while True:
                 header = await reader.readexactly(HEADER_SIZE)
@@ -193,10 +192,8 @@ class I3WmAdapter(BaseWmAdapter):
             pass
         finally:
             writer.close()
-            try:
+            with contextlib.suppress(OSError):
                 await writer.wait_closed()
-            except OSError:
-                pass
 
 
 class SwayWmAdapter(I3WmAdapter):

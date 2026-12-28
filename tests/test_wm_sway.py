@@ -4,7 +4,6 @@ import asyncio
 import json
 
 import pytest
-from fake_wm import i3_reply, read_i3_message, serve_unix
 
 from dumb_system.wm.parsers.sway_parser import (
     TYPE_COMMAND,
@@ -15,6 +14,7 @@ from dumb_system.wm.parsers.sway_parser import (
     parse_tree,
 )
 from dumb_system.wm.sway import I3WmAdapter, SwayWmAdapter
+from fake_wm import i3_reply, read_i3_message, serve_unix
 
 _TREE = {
     "nodes": [

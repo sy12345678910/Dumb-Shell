@@ -3,7 +3,6 @@
 import json
 
 import pytest
-from fake_wm import serve_unix
 
 from dumb_system.wm.hyprland import HyprlandAdapter
 from dumb_system.wm.parsers.hyprland_parser import (
@@ -12,6 +11,7 @@ from dumb_system.wm.parsers.hyprland_parser import (
     parse_event_line,
     parse_workspaces,
 )
+from fake_wm import serve_unix
 
 _WORKSPACES = [
     {"id": 1, "name": "1", "windows": 2},
@@ -74,9 +74,7 @@ def test_parse_event_line_legacy_and_json() -> None:
     assert event.event_type == "activewindow"
     assert event.window_id == "0xaaa"
 
-    event = parse_event_line(
-        json.dumps({"event": "workspace", "data": {"id": 3}})
-    )
+    event = parse_event_line(json.dumps({"event": "workspace", "data": {"id": 3}}))
     assert event.event_type == "workspace"
     assert event.workspace_id == 3
 
@@ -101,7 +99,7 @@ async def test_hyprland_adapter_requests(hypr_env) -> None:
         "dispatch workspace 2": "ok",
         "dispatch focuswindow address:0xbbb": "ok",
     }
-    
+
     async def handler(reader, writer) -> None:
         try:
             line = await reader.readline()
@@ -114,7 +112,6 @@ async def test_hyprland_adapter_requests(hypr_env) -> None:
         finally:
             writer.close()
             await writer.wait_closed()
-
 
     sock = hypr_env / ".socket.sock"
     async with serve_unix(sock, handler):

@@ -6,6 +6,7 @@ daemon stays event-driven instead of polling `/sys/class/backlight`.
 
 import asyncio
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from dumb_system.hardware import _proc
@@ -32,13 +33,11 @@ def _read_int(path: Path, default: int) -> int:
 
 
 class BrightnessController:
-    def __init__(self, on_change) -> None:
+    def __init__(self, on_change: Callable[[int], None]) -> None:
         self._on_change = on_change
         self._backlight_dir = _find_backlight_dir()
         self._max_brightness = (
-            _read_int(self._backlight_dir / "max_brightness", 100)
-            if self._backlight_dir
-            else 100
+            _read_int(self._backlight_dir / "max_brightness", 100) if self._backlight_dir else 100
         )
         self._monitor_proc: asyncio.subprocess.Process | None = None
         self._reader_task: asyncio.Task[None] | None = None
@@ -89,9 +88,7 @@ class BrightnessController:
     async def set(self, value: int) -> bool:
         safe_value = max(5, min(100, int(value)))
         try:
-            await _proc.run(
-                "brightnessctl", "-q", "set", f"{safe_value}%", timeout=3.0
-            )
+            await _proc.run("brightnessctl", "-q", "set", f"{safe_value}%", timeout=3.0)
         except (OSError, TimeoutError):
             logger.exception("Failed to set brightness")
             return False

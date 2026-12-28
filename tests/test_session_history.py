@@ -12,9 +12,7 @@ from dumb_core.session_history import MAX_TOOL_RETURN_CHARS, SessionHistoryStore
 
 def _tool_exchange(content: str) -> list:
     return [
-        ModelResponse(
-            parts=[ToolCallPart(tool_name="list_files", args={}, tool_call_id="c1")]
-        ),
+        ModelResponse(parts=[ToolCallPart(tool_name="list_files", args={}, tool_call_id="c1")]),
         ModelRequest(
             parts=[ToolReturnPart(tool_name="list_files", content=content, tool_call_id="c1")]
         ),

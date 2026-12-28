@@ -34,9 +34,7 @@ class _StubEngine(DumbCoreEngine):
     ) -> PromptResponse:
         if on_progress is not None:
             on_progress(
-                ProgressPayload(
-                    session_id=request.session_id, stage="started", message="hi"
-                )
+                ProgressPayload(session_id=request.session_id, stage="started", message="hi")
             )
         if on_stream_chunk is not None:
             on_stream_chunk(request.session_id, "chunk-1")

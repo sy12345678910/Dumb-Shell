@@ -70,7 +70,8 @@ class SettingsSchema(BaseModel):
         default="gemma4:e4b",
         title="Модель за замовчуванням",
         description="Модель, яка використовується для нових чатів",
-        json_schema_extra={"category": "ai", 
+        json_schema_extra={
+            "category": "ai",
             "control": "model_combo",
             # "order": 1,
         },

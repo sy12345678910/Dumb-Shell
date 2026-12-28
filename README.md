@@ -18,27 +18,11 @@ Dumb Shell pairs a native Qt Quick top bar (audio, Wi-Fi, brightness, power) wit
 
 ---
 
-## Architecture
+## Documentation
 
-```text
-┌─────────────────────────┐          D-Bus          ┌─────────────────────────┐
-│        dumb-ui          │ ◄─────────────────────► │        dumb-core        │
-│   (PySide6 + Qt QML)    │   org.dumbshell.Core    │   (PydanticAI + Tools)  │
-└───────────┬─────────────┘                         └───────────┬─────────────┘
-            │                                                   │
-            │ D-Bus (org.dumbshell.Db)                          │ D-Bus (org.dumbshell.Db)
-            ▼                                                   ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                                   dumb-db                                   │
-│                                                                             │
-│    SQLite (`chat.db`: Chats, Messages, Memory) + JSON Snapshot Files (UI)   │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-- `dumb-ui`: GPU-accelerated Qt 6 / QML frontend.
-- `dumb-core`: Async agent daemon built on PydanticAI and Ollama, with built-in plugins for system info, disk, processes, systemd, shell/`sudo`, and memory.
-- `dumb-db`: Async D-Bus storage service managing chat history and long-term memory in SQLite (`aiosqlite`), plus schema-validated JSON snapshot files (e.g., UI settings under `~/.config/dumb_shell/snapshots/ui/`).
+- **[Architecture](docs/ARCHITECTURE.md)** — process model, D-Bus contracts, storage layout, hardware drivers, agent plugins, and QML conventions.
+- **[Contributing](docs/CONTRIBUTING.md)** — dev setup, verification commands, pre-commit hooks, and code conventions.
+- **[AGENT.md](AGENT.md)** — the authoritative rules file for AI coding agents working on this repo.
 
 ---
 
@@ -50,26 +34,19 @@ Dumb Shell pairs a native Qt Quick top bar (audio, Wi-Fi, brightness, power) wit
 - Python `3.12` or `3.13`
 - [uv](https://astral.sh)
 - [Ollama](https://ollama.com) running locally with a tool-calling model (default: `gemma4:e4b`; override the endpoint with `OLLAMA_BASE_URL`, default `http://localhost:11434`)
+
 ### Installation
 
 ```bash
-
 git clone https://github.com/sy12345678910/Dumb-Shell.git
-
-
 cd Dumb-Shell
-
-
 uv sync
-
 ```
 
 Pull a local model with tool support:
 
 ```bash
-
 ollama pull gemma4:e4b
-
 ```
 
 ### Running
@@ -77,9 +54,7 @@ ollama pull gemma4:e4b
 Start all three services with the basic launcher (`src/main.py`):
 
 ```bash
-
 uv run python src/main.py
-
 ```
 
 Or run each service in a separate terminal tab/window (useful for inspecting logs independently):
@@ -99,11 +74,15 @@ uv run dumb-ui
 
 ### Development
 
+See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for setup, linting,
+type-checking, tests, and pre-commit hooks. In short:
+
 ```bash
-uv sync --extra dev
+uv sync
+uv run pytest
 uv run ruff check src tests
-uv run 
-pytest
+uv run ruff format --check src tests
+uv run basedpyright
 ```
 
 ---
@@ -115,7 +94,8 @@ pytest
 - [ ] **Wayland Compositor IPC:** Native window management integration (`Hyprland` / `Sway` / `Labwc`) and slide-out App Drawer.
 - [ ] **Action Undo Stack:** Revert recent system modifications made by the assistant.
 - [ ] **App Panel:** Add a panel to view running and installed applications.
---- 
+
+---
 
 ## License
 

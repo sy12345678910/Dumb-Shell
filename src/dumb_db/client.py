@@ -150,9 +150,7 @@ class DumbDbClient:
         return bool(await self._call("DeleteSnapshot", "ss", [owner, name]))
 
     async def save_settings(self, settings: SettingsSchema) -> bool:
-        return bool(
-            await self._call("SaveSettings", "s", [settings.model_dump_json()])
-        )
+        return bool(await self._call("SaveSettings", "s", [settings.model_dump_json()]))
 
     async def load_settings(self) -> SettingsSchema:
         raw = await self._call("LoadSettings", "", [])

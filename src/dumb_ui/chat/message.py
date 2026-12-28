@@ -29,17 +29,14 @@ class MessagesListModel(BaseListModel[ChatMessageSchema]):
         }
 
     def _data_for_item(self, item: ChatMessageSchema, role: int) -> Any:
-        if role == self.MessageIdRole:
-            return item.id
-        if role == self.SessionIdRole:
-            return item.session_id
-        if role == self.RoleRole:
-            return item.role
-        if role == self.ContentRole:
-            return item.content
-        if role == self.ModelRole:
-            return item.model_name or "Модель"
-        return None
+        values = {
+            self.MessageIdRole: item.id,
+            self.SessionIdRole: item.session_id,
+            self.RoleRole: item.role,
+            self.ContentRole: item.content,
+            self.ModelRole: item.model_name or "Модель",
+        }
+        return values.get(role)
 
     def replace(self, items: list[ChatMessageSchema]) -> None:
         self._streaming_index = None

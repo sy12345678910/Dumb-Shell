@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Ruff check
+        run: uv run ruff check src tests
+
+      - name: Ruff format check
+        run: uv run ruff format --check src tests
+
+      - name: Basedpyright
+        run: uv run basedpyright
+
+      - name: QML lint
+        run: |
+          find src/dumb_ui/frontend -name '*.qml' | sort | \
+            xargs uv run pyside6-qmllint \
+              -I src/dumb_ui/frontend \
+              -I src/dumb_ui/frontend/components
+
+      - name: Pytest
+        run: uv run pytest

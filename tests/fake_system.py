@@ -6,6 +6,7 @@ from shared.system_schemas import (
     WifiScanResult,
     WifiStatusSchema,
 )
+from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
 
 
 class StubAudio:
@@ -84,6 +85,69 @@ class StubPower:
         return action_name == "shutdown"
 
 
+class StubWm:
+    """Duck-typed BaseWmAdapter returning canned desktop state."""
+
+    name = "stub"
+
+    def __init__(self) -> None:
+        self.workspaces = [
+            WorkspaceSchema(id=1, name="1", is_active=True, window_count=1),
+            WorkspaceSchema(id=2, name="web", is_active=False, window_count=0),
+        ]
+        self.windows = [
+            WindowSchema(
+                id="win-1",
+                app_id="firefox",
+                title="Mozilla",
+                workspace_id=1,
+                is_focused=True,
+            )
+        ]
+        self.active_window = self.windows[0]
+        self.calls: list[tuple[str, tuple]] = []
+        self._listeners: list = []
+
+    async def get_workspaces(self):
+        return list(self.workspaces)
+
+    async def get_windows(self):
+        return list(self.windows)
+
+    async def get_active_window(self):
+        return self.active_window
+
+    async def switch_workspace(self, workspace_id: int) -> bool:
+        self.calls.append(("switch_workspace", (workspace_id,)))
+        return True
+
+    async def focus_window(self, window_id: str) -> bool:
+        self.calls.append(("focus_window", (window_id,)))
+        return True
+
+    async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
+        self.calls.append(("move_window_to_workspace", (window_id, workspace_id)))
+        return True
+
+    async def toggle_fullscreen(self, window_id: str | None = None) -> bool:
+        self.calls.append(("toggle_fullscreen", (window_id,)))
+        return True
+
+    async def close_window(self, window_id: str) -> bool:
+        self.calls.append(("close_window", (window_id,)))
+        return True
+
+    async def find_windows_by_app(self, app_query: str):
+        return []
+
+    async def listen_events(self, callback) -> None:
+        self._listeners.append(callback)
+
+    def emit(self, event: WmEventSchema) -> None:
+        for callback in self._listeners:
+            callback(event)
+
+
 class StubSystemManager:
     """Drop-in replacement for dumb_system.hardware.manager.SystemManager."""
 
@@ -92,9 +156,11 @@ class StubSystemManager:
         self.brightness = StubBrightness()
         self.wifi = StubWifi()
         self.power = StubPower()
+        self.wm = StubWm()
         self.on_audio_change = None
         self.on_brightness_change = None
         self.on_wifi_change = None
+        self.on_wm_event = None
         self.terminal_calls: list[str] = []
         self.started = False
         self.closed = False

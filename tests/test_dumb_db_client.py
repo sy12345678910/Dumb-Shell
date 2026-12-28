@@ -8,9 +8,7 @@ from dumb_db.dbus_api import DbInterface, DbServer
 from shared.settings_schemas import SettingsSchema
 
 _HAS_SESSION_BUS = bool(os.environ.get("DBUS_SESSION_BUS_ADDRESS"))
-requires_session_bus = pytest.mark.skipif(
-    not _HAS_SESSION_BUS, reason="No session D-Bus available"
-)
+requires_session_bus = pytest.mark.skipif(not _HAS_SESSION_BUS, reason="No session D-Bus available")
 
 _SERVICE = "org.dumbshell.DbTest"
 _PATH = "/org/dumbshell/DbTest"

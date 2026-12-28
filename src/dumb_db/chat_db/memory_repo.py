@@ -13,16 +13,14 @@ class MemoryRepository:
         created_at = entry.created_at.isoformat(timespec="microseconds")
         updated_at = entry.updated_at.isoformat(timespec="microseconds")
         cursor = await self._db.execute(
-            "INSERT INTO memories(content, session_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?)",
+            "INSERT INTO memories(content, session_id, created_at, updated_at) VALUES (?, ?, ?, ?)",
             (entry.content, entry.session_id, created_at, updated_at),
         )
         return entry.model_copy(update={"id": cursor.lastrowid})
 
     async def list_all(self) -> list[MemoryEntrySchema]:
         cursor = await self._db.execute(
-            "SELECT id, content, session_id, created_at, updated_at "
-            "FROM memories ORDER BY id ASC"
+            "SELECT id, content, session_id, created_at, updated_at FROM memories ORDER BY id ASC"
         )
         rows = await cursor.fetchall()
         await cursor.close()

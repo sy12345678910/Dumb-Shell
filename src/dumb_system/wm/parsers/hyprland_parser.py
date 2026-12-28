@@ -33,9 +33,7 @@ def parse_clients(data: list) -> list[WindowSchema]:
                 title=str(client.get("title", "")),
                 workspace_id=workspace_id,
                 is_focused=client.get("focusHistoryID") == 0,
-                is_fullscreen=bool(
-                    client.get("fullscreen") or client.get("fakeFullscreen")
-                ),
+                is_fullscreen=bool(client.get("fullscreen") or client.get("fakeFullscreen")),
             )
         )
     return windows
@@ -47,32 +45,28 @@ def parse_active_window(data: dict | list | str | None) -> WindowSchema | None:
     return parse_clients([data])[0]
 
 
-def parse_event_line(line: str) -> WmEventSchema | None:
-    """Parse a `.socket2.sock` event line (`event>>payload` or JSON)."""
-    line = line.strip()
-    if not line:
-        return None
-    if line.startswith("{"):
-        try:
-            payload = json.loads(line)
-        except json.JSONDecodeError:
-            return None
-        event_type = str(payload.get("event", "unknown"))
-        data = payload.get("data")
-        workspace_id = None
-        window_id = None
-        if isinstance(data, dict):
-            ws = data.get("workspace")
-            if isinstance(ws, dict) and isinstance(ws.get("id"), int):
-                workspace_id = ws["id"]
-            elif isinstance(data.get("id"), int) and event_type == "workspace":
-                workspace_id = data["id"]
-            address = data.get("address")
-            if isinstance(address, str):
-                window_id = address
-        return WmEventSchema(
-            event_type=event_type, workspace_id=workspace_id, window_id=window_id
-        )
+def _ids_from_data(data: object, event_type: str) -> tuple[int | None, str | None]:
+    workspace_id = None
+    window_id = None
+    if isinstance(data, dict):
+        ws = data.get("workspace")
+        if isinstance(ws, dict) and isinstance(ws.get("id"), int):
+            workspace_id = ws["id"]
+        elif isinstance(data.get("id"), int) and event_type == "workspace":
+            workspace_id = data["id"]
+        address = data.get("address")
+        if isinstance(address, str):
+            window_id = address
+    return workspace_id, window_id
+
+
+def _parse_json_event(payload: dict) -> WmEventSchema:
+    event_type = str(payload.get("event", "unknown"))
+    workspace_id, window_id = _ids_from_data(payload.get("data"), event_type)
+    return WmEventSchema(event_type=event_type, workspace_id=workspace_id, window_id=window_id)
+
+
+def _parse_text_event(line: str) -> WmEventSchema | None:
     if ">>" not in line:
         return None
     name, _, rest = line.partition(">>")
@@ -87,3 +81,17 @@ def parse_event_line(line: str) -> WmEventSchema | None:
         workspace_id=workspace_id,
         window_id=window_id,
     )
+
+
+def parse_event_line(line: str) -> WmEventSchema | None:
+    """Parse a `.socket2.sock` event line (`event>>payload` or JSON)."""
+    line = line.strip()
+    if not line:
+        return None
+    if line.startswith("{"):
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError:
+            return None
+        return _parse_json_event(payload) if isinstance(payload, dict) else None
+    return _parse_text_event(line)

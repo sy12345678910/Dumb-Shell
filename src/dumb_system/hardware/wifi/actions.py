@@ -16,9 +16,7 @@ class WifiActions:
     async def connect(self, ssid: str, password: str = "") -> bool:
         async with self._lock:
             if password:
-                return await self._run(
-                    "dev", "wifi", "connect", ssid, "password", password
-                )
+                return await self._run("dev", "wifi", "connect", ssid, "password", password)
             if ssid in await get_saved_ssids():
                 return await self._run("con", "up", ssid)
             return await self._run("dev", "wifi", "connect", ssid)

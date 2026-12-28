@@ -1,44 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "dumb-shell"
-version = "0.1.0"
+version = "0.2.0"
 description = "AI-driven shell and Wayland overlay powered by QML and Pydantic AI"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.12,<3.14"
-authors = [
-    { name = "sashayuvko2" }
-]
-keywords = ["linux", "desktop-environment", "qml", "pyside6", "ai", "wayland", "pydantic-ai"]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Environment :: X11 Applications :: Qt",
-    "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: MIT License",
-    "Operating System :: POSIX :: Linux",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Topic :: Desktop Environment",
-]
-
+authors = [{ name = "sashayuvko2" }]
 dependencies = [
     "pyside6>=6.8.0",
     "pydantic>=2.10.0",
+    "pydantic-ai-slim[openai]>=0.0.14",
     "dbus-fast>=2.24.0",
     "psutil>=6.1.0",
     "aiosqlite>=0.22.1",
-    "pydantic-ai>=2.83.0",
-]
-
-[project.urls]
-Repository = "https://github.com/sy12345678910/Dumb-Shell/tree/main"
-Issues = "https://github.com/sy12345678910/Dumb-Shell/tree/main"
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=8.3.0",
-    "pytest-asyncio>=0.24.0",
-    "pytest-qt>=4.4.0",
-    "ruff>=0.8.0",
 ]
 
 [project.scripts]
@@ -47,9 +25,17 @@ dumb-core = "dumb_core.core_endpoint:main"
 dumb-db = "dumb_db.db_endpoint:main"
 dumb-system = "dumb_system.system_endpoint:main"
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+[dependency-groups]
+dev = [
+    "ruff>=0.8.0",
+    "basedpyright>=1.22.0",
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-qt>=4.4.0",
+    "pytest-timeout>=2.3.1",
+    "pre-commit>=4.7.0",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = [
@@ -63,33 +49,61 @@ packages = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "TID"]
+select = [
+    "E", "F", "I", "UP", "B", "SIM", "C90", "PLR", "TID", "ANN", "ASYNC", "RUF",
+]
+ignore = [
+    "ANN401",  
+    "PLR2004", 
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 10
+max-returns = 4
+max-statements = 45
 
 [tool.ruff.lint.isort]
 known-first-party = ["dumb_ui", "dumb_core", "dumb_db", "dumb_system", "shared"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"PySide6".msg = "UI framework PySide6 is strictly forbidden inside dumb_core, dumb_db, dumb_system, and shared."
-"pydantic_ai".msg = "AI runtime pydantic_ai is restricted to dumb_core; communicate via D-Bus."
-"aiosqlite".msg = "Direct SQLite access via aiosqlite is restricted to dumb_db; communicate via D-Bus."
+"PySide6".msg = "PySide6 is strictly forbidden outside dumb_ui."
 
 [tool.ruff.lint.per-file-ignores]
 "src/dumb_ui/**" = ["TID251"]
-"src/dumb_core/**" = ["TID251"]
-"src/dumb_db/**" = ["TID251"]
-"src/dumb_system/**" = ["TID251"]
-"tests/**" = ["TID251"]
+"tests/**" = ["TID251", "ANN", "PLR"]
+
+[tool.basedpyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+include = ["src"]
+reportExplicitAny = false
+reportUnusedCallResult = false
+reportMissingTypeStubs = false
+
+[[tool.basedpyright.executionEnvironments]]
+root = "src/dumb_ui"
+# PySide6 stubs are incomplete for Signal/SignalInstance and @Property("QVariant...")
+reportAttributeAccessIssue = false
+reportArgumentType = false
 
 [tool.pytest.ini_options]
-minversion = "8.0"
 testpaths = ["tests"]
-python_files = ["test_*.py", "*_test.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
 pythonpath = ["src"]
-addopts = "-ra --strict-markers"
+qt_default_raising = false
 asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "function"
-asyncio_default_test_loop_scope = "function"
+qt_api = "pyside6"
+timeout = 5
+addopts = [
+    "--strict-markers",
+    "-ra",
+    "--cov=src",
+    "--cov-report=term-missing:skip-covered",
+    "--cov-fail-under=75",
+]

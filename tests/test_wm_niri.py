@@ -3,7 +3,6 @@
 import json
 
 import pytest
-from fake_wm import serve_unix
 
 from dumb_system.wm.niri import NiriAdapter
 from dumb_system.wm.parsers.niri_parser import (
@@ -11,6 +10,7 @@ from dumb_system.wm.parsers.niri_parser import (
     parse_window,
     parse_workspace,
 )
+from fake_wm import serve_unix
 
 _WORKSPACES = {
     "Workspaces": [
@@ -47,9 +47,7 @@ _FOCUSED = {"FocusedWindow": _WINDOWS["Windows"][0]}
 
 def test_parse_workspace_uses_id_and_counts_windows() -> None:
     windows = [parse_window(w) for w in _WINDOWS["Windows"]]
-    workspaces = [
-        parse_workspace(w, [x for x in windows if x]) for w in _WORKSPACES["Workspaces"]
-    ]
+    workspaces = [parse_workspace(w, [x for x in windows if x]) for w in _WORKSPACES["Workspaces"]]
     assert workspaces[0].id == 8
     assert workspaces[0].name == "1"
     assert workspaces[0].is_active is True
@@ -114,10 +112,7 @@ async def test_niri_adapter_roundtrip(niri_env) -> None:
             key = "Action"
         else:
             key = request
-        if key == "Action":
-            reply = {"Ok": "Handled"}
-        else:
-            reply = {"Ok": replies[key]}
+        reply = {"Ok": "Handled"} if key == "Action" else {"Ok": replies[key]}
         writer.write((json.dumps(reply) + "\n").encode())
         await writer.drain()
 
@@ -158,9 +153,7 @@ async def test_niri_adapter_roundtrip(niri_env) -> None:
 
 
 @pytest.mark.asyncio
-async def test_niri_adapter_missing_socket_returns_empty(
-    monkeypatch, tmp_path
-) -> None:
+async def test_niri_adapter_missing_socket_returns_empty(monkeypatch, tmp_path) -> None:
     monkeypatch.setenv("NIRI_SOCKET", str(tmp_path / "missing.sock"))
     adapter = NiriAdapter()
     assert await adapter.get_windows() == []

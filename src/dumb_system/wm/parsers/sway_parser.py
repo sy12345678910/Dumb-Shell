@@ -76,10 +76,7 @@ def parse_tree(data: dict) -> tuple[list[WorkspaceSchema], list[WindowSchema]]:
                 WindowSchema(
                     id=str(node.get("id", "")),
                     app_id=(
-                        node.get("app_id")
-                        or props.get("class")
-                        or props.get("instance")
-                        or ""
+                        node.get("app_id") or props.get("class") or props.get("instance") or ""
                     ),
                     title=props.get("title") or str(node.get("name", "")),
                     workspace_id=workspace_num,
@@ -114,6 +111,4 @@ def event_from_message(msg_type: int, payload: dict) -> WmEventSchema | None:
         change = payload.get("change")
         if isinstance(change, str):
             name = f"window_{change}"
-    return WmEventSchema(
-        event_type=name, workspace_id=workspace_id, window_id=window_id
-    )
+    return WmEventSchema(event_type=name, workspace_id=workspace_id, window_id=window_id)

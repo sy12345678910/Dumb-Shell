@@ -19,6 +19,10 @@ class _FakeAdapter(QObject):
     audio_changed = Signal(object)
     brightness_changed = Signal(int)
     wifi_changed = Signal(object)
+    wm_event_changed = Signal(object)
+    workspaces_ready = Signal(object)
+    windows_ready = Signal(object)
+    active_window_ready = Signal(object)
     error_occurred = Signal(str)
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -33,6 +37,14 @@ class _FakeAdapter(QObject):
         self.refresh_wifi_count = 0
         self.power_calls: list[str] = []
         self.terminal_calls: list[str] = []
+        self.get_workspaces_count = 0
+        self.get_windows_count = 0
+        self.get_active_window_count = 0
+        self.switch_calls: list[int] = []
+        self.focus_calls: list[str] = []
+        self.move_calls: list[tuple[str, int]] = []
+        self.fullscreen_calls: list[str] = []
+        self.close_calls: list[str] = []
 
     def refresh(self) -> None:
         self.refresh_count += 1
@@ -64,6 +76,30 @@ class _FakeAdapter(QObject):
     def start_terminal(self, cwd: str) -> None:
         self.terminal_calls.append(cwd)
 
+    def get_workspaces(self) -> None:
+        self.get_workspaces_count += 1
+
+    def get_windows(self) -> None:
+        self.get_windows_count += 1
+
+    def get_active_window(self) -> None:
+        self.get_active_window_count += 1
+
+    def switch_workspace(self, workspace_id: int) -> None:
+        self.switch_calls.append(workspace_id)
+
+    def focus_window(self, window_id: str) -> None:
+        self.focus_calls.append(window_id)
+
+    def move_window_to_workspace(self, window_id: str, workspace_id: int) -> None:
+        self.move_calls.append((window_id, workspace_id))
+
+    def toggle_fullscreen(self, window_id: str = "") -> None:
+        self.fullscreen_calls.append(window_id)
+
+    def close_window(self, window_id: str) -> None:
+        self.close_calls.append(window_id)
+
 
 def _make_facade() -> tuple[SystemFacade, _FakeAdapter]:
     adapter = _FakeAdapter()
@@ -72,7 +108,7 @@ def _make_facade() -> tuple[SystemFacade, _FakeAdapter]:
 
 
 def test_facade_fetches_initial_state() -> None:
-    facade, adapter = _make_facade()
+    _facade, adapter = _make_facade()
     assert adapter.refresh_count == 1
 
 
@@ -216,6 +252,71 @@ def test_facade_start_terminal_at(tmp_path) -> None:
         str(Path.home()),
         str(Path.home()),
     ]
+
+
+def test_facade_wm_slots_and_signals() -> None:
+    facade, adapter = _make_facade()
+
+    assert adapter.get_workspaces_count == 1
+    assert adapter.get_windows_count == 1
+    assert adapter.get_active_window_count == 1
+    assert facade.workspaces == []
+    assert facade.windows == []
+    assert facade.activeWindow is None
+    assert facade.wmEvent is None
+
+    facade.switchWorkspace(2)
+    facade.focusWindow("win-1")
+    facade.moveWindowToWorkspace("win-1", 2)
+    facade.toggleFullscreen("win-1")
+    facade.toggleFullscreen()
+    facade.closeWindow("win-1")
+    facade.refreshWm()
+
+    assert adapter.switch_calls == [2]
+    assert adapter.focus_calls == ["win-1"]
+    assert adapter.move_calls == [("win-1", 2)]
+    assert adapter.fullscreen_calls == ["win-1", ""]
+    assert adapter.close_calls == ["win-1"]
+    assert adapter.get_workspaces_count == 2
+
+
+def test_facade_wm_ready_signals() -> None:
+    from shared.wm_schemas import (
+        WindowSchema,
+        WmEventSchema,
+        WorkspaceSchema,
+    )
+
+    facade, adapter = _make_facade()
+
+    adapter.workspaces_ready.emit([WorkspaceSchema(id=1, name="1", is_active=True, window_count=2)])
+    adapter.windows_ready.emit(
+        [
+            WindowSchema(
+                id="win-1",
+                app_id="firefox",
+                title="Mozilla",
+                workspace_id=1,
+                is_focused=True,
+            )
+        ]
+    )
+    adapter.active_window_ready.emit(
+        WindowSchema(
+            id="win-1",
+            app_id="firefox",
+            title="Mozilla",
+            workspace_id=1,
+            is_focused=True,
+        )
+    )
+    adapter.wm_event_changed.emit(WmEventSchema(event_type="window", window_id="win-1"))
+
+    assert facade.workspaces == [{"id": 1, "name": "1", "is_active": True, "window_count": 2}]
+    assert facade.windows[0]["id"] == "win-1"
+    assert facade.activeWindow["id"] == "win-1"
+    assert facade.wmEvent["event_type"] == "window"
 
 
 def test_facade_paths() -> None:

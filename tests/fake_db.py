@@ -51,9 +51,7 @@ class FakeDbClient:
     ) -> str:
         self._maybe_fail()
         sid = session_id or f"sess-{len(self.chats) + 1}"
-        self.chats[sid] = ChatSessionSchema(
-            session_id=sid, title=title, model_name=model_name
-        )
+        self.chats[sid] = ChatSessionSchema(session_id=sid, title=title, model_name=model_name)
         self.messages.setdefault(sid, [])
         return sid
 

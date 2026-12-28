@@ -107,9 +107,7 @@ class CoreFacade(QObject):
         if payload is None:
             return ""
         try:
-            return json.dumps(
-                json.loads(payload.args_json), indent=2, ensure_ascii=False
-            )
+            return json.dumps(json.loads(payload.args_json), indent=2, ensure_ascii=False)
         except json.JSONDecodeError:
             return payload.args_json
 
@@ -183,9 +181,7 @@ class CoreFacade(QObject):
         if response.error:
             self._state.set_error(response.error)
         else:
-            content = self._pipeline.format_response(
-                response.content, response.action_json
-            )
+            content = self._pipeline.format_response(response.content, response.action_json)
             self._state.set_response(content)
         self.promptCompleted.emit(
             response.session_id,

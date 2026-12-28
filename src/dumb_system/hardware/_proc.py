@@ -9,7 +9,11 @@ logger = logging.getLogger(__name__)
 _DETACHED: set[asyncio.subprocess.Process] = set()
 
 
-async def run(*cmd: str, timeout: float = 5.0, **kwargs: Any) -> tuple[int, str, str]:
+async def run(
+    *cmd: str,
+    timeout: float = 5.0,  # noqa: ASYNC109 - deliberate public parameter
+    **kwargs: Any,
+) -> tuple[int, str, str]:
     """Run a command to completion; returns (exit_code, stdout, stderr).
 
     The process is killed and reaped on timeout.
@@ -26,8 +30,10 @@ async def run(*cmd: str, timeout: float = 5.0, **kwargs: Any) -> tuple[int, str,
         proc.kill()
         await proc.wait()
         raise
-    return proc.returncode or 0, out.decode("utf-8", errors="ignore"), err.decode(
-        "utf-8", errors="ignore"
+    return (
+        proc.returncode or 0,
+        out.decode("utf-8", errors="ignore"),
+        err.decode("utf-8", errors="ignore"),
     )
 
 

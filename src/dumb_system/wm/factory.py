@@ -18,6 +18,13 @@ _ADAPTERS: dict[str, tuple[str, str]] = {
     "kwin": ("dumb_system.wm.kwin", "KwinAdapter"),
 }
 
+_ENV_VARS = {
+    "HYPRLAND_INSTANCE_SIGNATURE": "hyprland",
+    "SWAYSOCK": "sway",
+    "I3SOCK": "i3",
+    "NIRI_SOCKET": "niri",
+}
+
 _DESKTOP_TOKENS = {
     "hyprland": "hyprland",
     "sway": "sway",
@@ -30,14 +37,9 @@ _DESKTOP_TOKENS = {
 
 def detect_wm_name() -> str | None:
     """Identify the running compositor from session env vars, or None."""
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "hyprland"
-    if os.environ.get("SWAYSOCK"):
-        return "sway"
-    if os.environ.get("I3SOCK"):
-        return "i3"
-    if os.environ.get("NIRI_SOCKET"):
-        return "niri"
+    for env_var, wm_name in _ENV_VARS.items():
+        if os.environ.get(env_var):
+            return wm_name
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
     for token, wm_name in _DESKTOP_TOKENS.items():
         if token in desktop:

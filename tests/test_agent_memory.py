@@ -120,9 +120,7 @@ async def test_agent_config_load_and_fallback():
         history_limit=50,
     )
 
-    client.settings = SettingsSchema(
-        default_model="qwen3", temperature=0.2, history_limit=20
-    )
+    client.settings = SettingsSchema(default_model="qwen3", temperature=0.2, history_limit=20)
     loaded = await store.load()
     assert loaded.model_name == "qwen3"
     assert loaded.temperature == pytest.approx(0.2)

@@ -1,0 +1,20 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types: [python]
+
+      - id: qmllint
+        name: pyside6-qmllint
+        entry: uv run pyside6-qmllint -I src/dumb_ui/frontend -I src/dumb_ui/frontend/components
+        language: system
+        files: \.qml$

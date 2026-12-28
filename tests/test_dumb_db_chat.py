@@ -64,9 +64,7 @@ async def test_add_message_creates_session_and_lists_in_order(tmp_path):
 @pytest.mark.asyncio
 async def test_delete_chat_cascades_messages(tmp_path):
     async with ChatStorageFacade(tmp_path / "chat.db") as storage:
-        await storage.add_message(
-            ChatMessageSchema(session_id="s1", role="user", content="bye")
-        )
+        await storage.add_message(ChatMessageSchema(session_id="s1", role="user", content="bye"))
         assert len(await storage.get_messages("s1")) == 1
 
         assert await storage.delete_chat("s1")

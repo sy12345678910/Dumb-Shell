@@ -46,9 +46,7 @@ async def test_set_volume_clamps_and_refreshes(monkeypatch) -> None:
     controller = AudioController(states.append)
 
     assert await controller.set_volume(250) is True
-    assert calls[-1] == (
-        "wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "100%"
-    )
+    assert calls[-1] == ("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "100%")
 
     await asyncio.sleep(0.3)  # let the debounced refresh run
     assert controller.state.volume == 80
