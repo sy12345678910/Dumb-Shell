@@ -55,6 +55,7 @@ src/
 │   ├── db_endpoint.py          # Daemon entrypoint
 │   ├── dbus_api.py             # dbus-fast server (DbServer, DbInterface) on org.dumbshell.Db
 │   ├── client.py               # Async dbus-fast DumbDbClient (sole client API for chat, memory, snapshots, settings)
+│   ├── topbar.py               # TopBarRepository + TopBarStorageFacade for TopBar.json layout (shared/top_bar_schema.py)
 │   ├── chat_db/                # DatabaseConnection, repos (session, message, memory), ChatUnitOfWork, ChatStorageFacade
 │   └── snapshots/              # SnapshotRepository (Ui/Agent subclasses) + SnapshotStorageFacade
 └── shared/                     # Shared Pydantic schemas & D-Bus constants (no PySide6)
@@ -90,7 +91,7 @@ src/
   - Must not import `PySide6` (enforced via Ruff `TID251`).
 - **`dumb-db` (`dumb_db.db_endpoint:main`):** Single source of truth for persisted data.
   - D-Bus interface: `org.dumbshell.Db` at `/org/dumbshell/Db`.
-  - Methods: `Ping`, `CreateChat`, `GetChat`, `ListChats`, `UpdateChat`, `AddMessage`, `GetMessages`, `DeleteChat`, `ChatExists`, `AddMemory`, `ListMemories`, `DeleteMemory`, `GetSnapshot`, `SaveSnapshot`, `DeleteSnapshot`, `SaveSettings`, `LoadSettings`.
+  - Methods: `Ping`, `CreateChat`, `GetChat`, `ListChats`, `UpdateChat`, `AddMessage`, `GetMessages`, `DeleteChat`, `ChatExists`, `AddMemory`, `ListMemories`, `DeleteMemory`, `GetSnapshot`, `SaveSnapshot`, `DeleteSnapshot`, `SaveSettings`, `LoadSettings`, `GetTopBarLayout`, `SaveTopBarLayout`, `MoveTopBarItem`.
   - No other process may read or write `chat.db` or snapshot JSON files directly — always go through `DumbDbClient`.
   - `DbInterface` keeps one shared `ChatStorageFacade`/SQLite connection for the daemon's lifetime (serialized by an internal lock); tests inject `chat_storage_factory` for per-call facades.
   - Must not import `PySide6`.
@@ -102,9 +103,11 @@ src/
   - Managed asynchronously via `aiosqlite` in WAL mode with `PRAGMA foreign_keys = ON`.
   - Tables: `chats`, `messages` (single table with `FOREIGN KEY (session_id) REFERENCES chats(session_id) ON DELETE CASCADE` — NEVER create per-session tables like `chat_<hash>`), and `memories`.
   - Access pattern: `DatabaseConnection` + `ChatSessionRepository` / `MessageRepository` / `MemoryRepository` + `ChatUnitOfWork` + `ChatStorageFacade`.
-- **Snapshots (`$XDG_CONFIG_HOME/dumb_shell/snapshots/`, default `~/.config/dumb_shell/snapshots/`):**
+- **Snapshots (`$XDG_CONFIG_HOME/dumb_shell/`, default `~/.config/dumb_shell/`):**
   - One JSON file per `(owner, name)` inside `ui/` or `agent/`, written atomically via temp file + `os.replace`, validated against `SNAPSHOT_SCHEMAS`.
   - Only active snapshot key: `("ui", "settings")` (`SettingsSchema`). `SettingsSchema` is the single source of truth for UI *and* agent runtime config (`default_model`, `temperature`, `history_limit` are read by `AgentConfigStore` in dumb-core via `LoadSettings`).
+- **TopBar layout (`$XDG_CONFIG_HOME/dumb_shell/TopBar.json`):**
+  - Single JSON file validated by `TopBarLayoutSchema` (`shared/top_bar_schema.py`), managed by `dumb_db/topbar.py` (`TopBarRepository` + `TopBarStorageFacade`). Exposed via `GetTopBarLayout`/`SaveTopBarLayout`/`MoveTopBarItem`; `MoveTopBarItem` takes `index = -1` over D-Bus to append.
 - **Data Modeling (`Pydantic`):**
   - Define strict `BaseModel` schemas with `model_config = ConfigDict(extra="forbid")`.
   - Keep `ChatSessionSchema`, `ChatMessageSchema`, and `MemoryEntrySchema` separated; avoid dead/duplicate alias classes.
@@ -145,8 +148,8 @@ There is no launcher/autostart yet — start the daemons before the UI (order do
 
 ```bash
 uv run dumb-db &
-uv run dumb-core &
 uv run dumb-system &
+uv run dumb-core &
 uv run dumb-ui
 ```
 

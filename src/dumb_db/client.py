@@ -14,6 +14,7 @@ from shared.ipc_schemas import ChatCreateRequest, ChatUpdateRequest
 from shared.memory_schemas import MemoryEntrySchema
 from shared.settings_schemas import SettingsSchema
 from shared.snapshot_schemas import SNAPSHOT_SCHEMAS
+from shared.top_bar_schema import TopBarLayoutSchema
 
 _SESSION_LIST = TypeAdapter(list[ChatSessionSchema])
 _MESSAGE_LIST = TypeAdapter(list[ChatMessageSchema])
@@ -155,6 +156,28 @@ class DumbDbClient:
     async def load_settings(self) -> SettingsSchema:
         raw = await self._call("LoadSettings", "", [])
         return SettingsSchema.model_validate_json(raw)
+
+    async def get_top_bar_layout(self) -> TopBarLayoutSchema:
+        raw = await self._call("GetTopBarLayout", "", [])
+        return TopBarLayoutSchema.model_validate_json(raw)
+
+    async def save_top_bar_layout(self, layout: TopBarLayoutSchema) -> bool:
+        return bool(
+            await self._call("SaveTopBarLayout", "s", [layout.model_dump_json()])
+        )
+
+    async def move_top_bar_item(
+        self,
+        item_id: str,
+        target_zone: str,
+        index: int | None = None,
+    ) -> TopBarLayoutSchema:
+        raw = await self._call(
+            "MoveTopBarItem",
+            "sis",
+            [item_id, target_zone, index if index is not None and index >= 0 else -1],
+        )
+        return TopBarLayoutSchema.model_validate_json(raw)
 
     async def __aenter__(self) -> "DumbDbClient":
         await self.connect()

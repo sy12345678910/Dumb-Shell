@@ -47,7 +47,11 @@ class HyprlandAdapter(BaseWmAdapter):
         if path is None or not path.exists():
             logger.debug("Hyprland socket not found")
             return None
-        raw = await self._send_socket_request(str(path), (command + "\n").encode())
+        try:
+            raw = await self._send_socket_request(str(path), (command + "\n").encode())
+        except (OSError, TimeoutError):
+            logger.debug("Hyprland socket request failed")
+            return None
         text = raw.decode("utf-8", errors="replace").strip()
         try:
             return json.loads(text)

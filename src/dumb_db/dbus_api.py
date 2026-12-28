@@ -7,10 +7,11 @@ from typing import Annotated
 from dbus_fast.aio import MessageBus
 from dbus_fast.annotations import DBusSignature
 from dbus_fast.service import ServiceInterface, method
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from dumb_db.chat_db.storage import ChatStorageFacade
 from dumb_db.snapshots.storage import SnapshotStorageFacade
+from dumb_db.topbar import TopBarStorageFacade
 from shared.chat_schemas import ChatMessageSchema, ChatSessionSchema
 from shared.dbus_service_names import (
     DBUS_DB_INTERFACE_NAME,
@@ -20,6 +21,7 @@ from shared.dbus_service_names import (
 from shared.ipc_schemas import ChatCreateRequest, ChatUpdateRequest
 from shared.memory_schemas import MemoryEntrySchema
 from shared.settings_schemas import SettingsSchema
+from shared.top_bar_schema import TopBarLayoutSchema
 
 DBusStr = Annotated[str, DBusSignature("s")]
 DBusBool = Annotated[bool, DBusSignature("b")]
@@ -39,12 +41,14 @@ class DbInterface(ServiceInterface):
         self,
         chat_storage_factory: ChatStorageFactory | None = None,
         snapshot_dir: str | os.PathLike[str] | None = None,
+        topbar_dir: str | os.PathLike[str] | None = None,
     ) -> None:
         super().__init__(DBUS_DB_INTERFACE_NAME)
         self._chat_storage_factory = chat_storage_factory
         self._shared_storage: ChatStorageFacade | None = None
         self._db_lock = asyncio.Lock()
         self._snapshot_dir = snapshot_dir
+        self._topbar_dir = topbar_dir
 
     @asynccontextmanager
     async def _chat_storage(self) -> AsyncIterator[ChatStorageFacade]:
@@ -72,6 +76,11 @@ class DbInterface(ServiceInterface):
         if self._snapshot_dir is None:
             return SnapshotStorageFacade()
         return SnapshotStorageFacade(self._snapshot_dir)
+
+    def _topbar(self) -> TopBarStorageFacade:
+        if self._topbar_dir is None:
+            return TopBarStorageFacade()
+        return TopBarStorageFacade(self._topbar_dir)
 
     @method()
     def Ping(self) -> DBusStr:
@@ -171,6 +180,28 @@ class DbInterface(ServiceInterface):
     async def LoadSettings(self) -> DBusStr:
         snapshot = await self._snapshots().get_snapshot("ui", "settings")
         return snapshot if snapshot else SettingsSchema().model_dump_json()
+
+    @method()
+    async def GetTopBarLayout(self) -> DBusStr:
+        layout = await self._topbar().load_layout()
+        return layout.model_dump_json()
+
+    @method()
+    async def SaveTopBarLayout(self, layout_json: DBusStr) -> DBusBool:
+        try:
+            layout = TopBarLayoutSchema.model_validate_json(layout_json)
+        except ValidationError:
+            return False
+        return await self._topbar().save_layout(layout)
+
+    @method()
+    async def MoveTopBarItem(
+        self, item_id: DBusStr, zone: DBusStr, index: DBusInt
+    ) -> DBusStr:
+        layout = await self._topbar().move_item(
+            item_id, zone, index if index >= 0 else None
+        )
+        return layout.model_dump_json()
 
 
 class DbServer:

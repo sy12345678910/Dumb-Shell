@@ -65,7 +65,7 @@ class BaseWmAdapter(ABC):
         try:
             writer.write(payload)
             await writer.drain()
-            return await reader.read()
+            return await asyncio.wait_for(reader.read(), timeout=5.0)
         finally:
             writer.close()
             await writer.wait_closed()
