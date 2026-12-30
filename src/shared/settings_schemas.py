@@ -6,8 +6,8 @@ class SettingsSchema(BaseModel):
 
     is_dark: bool = Field(
         default=True,
-        title="Темний режим",
-        description="Перемикання між світлою та темною палітрою",
+        title="Dark mode",
+        description="Switch between light and dark palette",
         json_schema_extra={"category": "interface", "control": "switch", "order": 1},
     )
     accent_color: str = Field(
@@ -16,16 +16,16 @@ class SettingsSchema(BaseModel):
     )
     accent_preset: str = Field(
         default="blue",
-        title="Акцентний колір",
-        description="Вибір основного кольору інтерфейсу",
+        title="Accent color",
+        description="Choose primary interface color",
         json_schema_extra={"category": "interface", "control": "accent_picker", "order": 2},
     )
     font_scale: float = Field(
         default=1.0,
         ge=0.85,
         le=1.35,
-        title="Масштаб шрифтів",
-        description="Зміна розміру тексту в інтерфейсі",
+        title="Font scale",
+        description="Adjust interface text size",
         json_schema_extra={
             "category": "interface",
             "control": "slider",
@@ -35,8 +35,8 @@ class SettingsSchema(BaseModel):
     )
     font_family: str = Field(
         default="System Default",
-        title="Шрифт інтерфейсу",
-        description="Вибір основного шрифту інтерфейсу",
+        title="Interface font",
+        description="Choose primary interface font",
         json_schema_extra={
             "category": "interface",
             "control": "combo",
@@ -52,14 +52,14 @@ class SettingsSchema(BaseModel):
         },
     )
     language: str = Field(
-        default="uk",
-        title="Мова інтерфейсу",
+        default="en",
+        title="Interface language",
         json_schema_extra={
             "category": "interface",
             "control": "combo",
             "options": [
-                {"label": "Українська", "value": "uk"},
                 {"label": "English", "value": "en"},
+                {"label": "Українська", "value": "uk"},
                 {"label": "Deutsch", "value": "de"},
                 {"label": "Español", "value": "es"},
             ],
@@ -68,8 +68,8 @@ class SettingsSchema(BaseModel):
     )
     default_model: str = Field(
         default="gemma4:e4b",
-        title="Модель за замовчуванням",
-        description="Модель, яка використовується для нових чатів",
+        title="Default model",
+        description="Model used for new chats",
         json_schema_extra={
             "category": "ai",
             "control": "model_combo",
@@ -80,24 +80,32 @@ class SettingsSchema(BaseModel):
         default=0.7,
         ge=0.0,
         le=2.0,
-        title="Температура",
-        description="Творчість відповідей (0.0 - 2.0)",
+        title="Temperature",
+        description="Response creativity (0.0 - 2.0)",
         json_schema_extra={"category": "ai", "control": "slider", "step": 0.1, "order": 2},
     )
     history_limit: int = Field(
         default=50,
         ge=10,
         le=200,
-        title="Ліміт історії",
-        description="Кількість повідомлень, що зберігаються в контексті",
+        title="History limit",
+        description="Number of messages kept in context",
         json_schema_extra={"category": "ai", "control": "spinbox", "order": 3},
+    )
+    max_undo_entries: int = Field(
+        default=20,
+        ge=1,
+        le=200,
+        title="Undo history limit",
+        description="Maximum number of agent action snapshots kept for undo",
+        json_schema_extra={"category": "ai", "control": "spinbox", "order": 4},
     )
     dbus_timeout_seconds: int = Field(
         default=120,
         ge=15,
         le=600,
-        title="Таймаут D-Bus",
-        description="Час очікування відповіді від dumb-core (секунди)",
+        title="D-Bus timeout",
+        description="Time to wait for a response from dumb-core (seconds)",
         json_schema_extra={"category": "system", "control": "spinbox", "order": 1},
     )
 

@@ -23,7 +23,7 @@ async def get_service_status(ctx: RunContext[EngineDeps], service_name: str) -> 
     }
 
 
-@system_tool(approval=True)
+@system_tool(approval=True, undoable=True)
 async def restart_service(ctx: RunContext[EngineDeps], service_name: str) -> dict[str, Any]:
     """Restart a systemd service (requires privileges for system units).
     Example: service_name='nginx'."""

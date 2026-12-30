@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
@@ -55,8 +57,14 @@ ShellPopup {
             Layout.fillWidth: true
             from: root.from
             to: root.to
-            value: root.value
             stepSize: 1
+
+            Binding {
+                target: slider
+                property: "value"
+                value: root.value
+                when: !slider.pressed
+            }
 
             onMoved: root.valueEdited(value)
 

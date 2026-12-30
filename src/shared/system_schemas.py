@@ -27,3 +27,14 @@ class WifiScanResult(_SystemBase):
 class WifiStatusSchema(_SystemBase):
     enabled: bool = True
     scan: WifiScanResult = Field(default_factory=WifiScanResult)
+
+
+class AppEntrySchema(_SystemBase):
+    desktop_id: str
+    name: str
+    icon: str = ""
+
+
+class AppsSnapshotSchema(_SystemBase):
+    profile_name: str = ""
+    apps: list[AppEntrySchema] = Field(default_factory=list)

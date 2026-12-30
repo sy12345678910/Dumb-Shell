@@ -2,11 +2,11 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Window
-import QtQuick.Controls
 import QtQuick.Layouts
 import themes
 import topbar
 import chat
+import "components" as Components
 
 Window {
     id: mainWindow
@@ -15,6 +15,10 @@ Window {
     visible: true
     color: Theme.bg
     title: "Dumb Shell"
+
+    Components.ContextMenu {
+        id: globalContextMenu
+    }
 
     Component.onCompleted: {
         Theme.isDark = settingsFacade.isDark
@@ -52,12 +56,15 @@ Window {
 
         TopBar {
             id: topBar
-            Layout.alignment: Qt.AlignRight
+            Layout.fillWidth: true
+            contextMenu: globalContextMenu
         }
 
         ChatView {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            contextMenu: globalContextMenu
         }
     }
+
 }

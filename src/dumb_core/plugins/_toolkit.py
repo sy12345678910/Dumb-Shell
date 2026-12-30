@@ -44,10 +44,65 @@ def bounded_file_walk(
                 return
 
 
+_FAILED_STATUSES = frozenset({"dry_run", "not_found", "permission_denied", "error"})
+
+
+def _is_tool_failure(outcome: object) -> bool:
+    if not isinstance(outcome, dict):
+        return False
+    exit_code = outcome.get("exit_code")
+    return bool(
+        outcome.get("error")
+        or outcome.get("status") in _FAILED_STATUSES
+        or outcome.get("timed_out")
+        or (isinstance(exit_code, int) and exit_code != 0)
+    )
+
+
+async def _discard_if_present(ctx: RunContext[EngineDeps], snapshot: object) -> None:
+    if snapshot is not None and ctx.deps.undo is not None:
+        await ctx.deps.undo.discard(snapshot)  # type: ignore[arg-type]
+
+
+async def _record_undo(
+    ctx: RunContext[EngineDeps],
+    action_name: str,
+    summary: str,
+    snapshot: object,
+    outcome: object,
+) -> None:
+    tracker = ctx.deps.undo
+    if tracker is None:
+        return
+    if snapshot is not None:
+        if _is_tool_failure(outcome):
+            await tracker.discard(snapshot)  # type: ignore[arg-type]
+        else:
+            await tracker.commit(snapshot, action_name, summary)  # type: ignore[arg-type]
+    else:
+        await tracker.record_audit(action_name, summary)
+
+
+def _format_tool_message(activity: str, kwargs: JsonObject) -> str:
+    arguments = ", ".join(f"{name}={_arg_repr(name, value)}" for name, value in kwargs.items())
+    if len(arguments) > 180:
+        arguments = f"{arguments[:177]}..."
+    return f"{activity} ({arguments})" if arguments else activity
+
+
+def _tool_error_result(action_name: str, kwargs: JsonObject, error: str) -> JsonObject:
+    return {
+        "action_name": action_name,
+        "args": mask_secret_args(dict(kwargs)),
+        "result": None,
+        "error": error,
+    }
+
+
 def system_tool(
-    *, approval: bool = False
+    *, approval: bool = False, undoable: bool = False
 ) -> Callable[[Callable[..., object]], Callable[..., object]]:
-    """Decorate a shell tool with approval gating and progress events."""
+    """Decorate a shell tool with approval gating, progress, and optional undo tracking."""
 
     def decorator(func: Callable[..., object]) -> Callable[..., object]:
         action_name = func.__name__
@@ -57,47 +112,36 @@ def system_tool(
         @wraps(func)
         async def wrapper(ctx: RunContext[EngineDeps], *args: object, **kwargs: object) -> object:
             if approval:
-                outcome = await ctx.deps.request_approval(action_name, _approval_args(func, kwargs))
-                if not outcome:
-                    reason = "Approval timed out" if outcome.timed_out else "Rejected by user"
+                gate = await ctx.deps.request_approval(action_name, _approval_args(func, kwargs))
+                if not gate:
+                    reason = "Approval timed out" if gate.timed_out else "Rejected by user"
                     await ctx.deps.report("rejected", reason)
-                    return {
-                        "action_name": action_name,
-                        "args": mask_secret_args(dict(kwargs)),
-                        "result": None,
-                        "error": reason,
-                    }
-                _inject_user_input(func, kwargs, outcome.user_input)
+                    return _tool_error_result(action_name, kwargs, reason)
+                _inject_user_input(func, kwargs, gate.user_input)
 
-            arguments = ", ".join(
-                f"{name}={_arg_repr(name, value)}" for name, value in kwargs.items()
-            )
-            if len(arguments) > 180:
-                arguments = f"{arguments[:177]}..."
-            message = f"{activity} ({arguments})" if arguments else activity
+            message = _format_tool_message(activity, kwargs)
             await ctx.deps.report("started", message)
+            snapshot = (
+                await ctx.deps.undo.capture_before(action_name, dict(kwargs))
+                if undoable and ctx.deps.undo is not None
+                else None
+            )
 
             try:
                 outcome = func(ctx, *args, **kwargs)
                 if inspect.isawaitable(outcome):
                     outcome = await outcome
             except TimeoutError:
+                await _discard_if_present(ctx, snapshot)
                 await ctx.deps.report("timed_out", message)
-                return {
-                    "action_name": action_name,
-                    "args": mask_secret_args(dict(kwargs)),
-                    "result": None,
-                    "error": "Action timed out",
-                }
+                return _tool_error_result(action_name, kwargs, "Action timed out")
             except Exception as exc:
+                await _discard_if_present(ctx, snapshot)
                 await ctx.deps.report("failed", f"{message} — {exc}")
-                return {
-                    "action_name": action_name,
-                    "args": mask_secret_args(dict(kwargs)),
-                    "result": None,
-                    "error": str(exc),
-                }
+                return _tool_error_result(action_name, kwargs, str(exc))
 
+            if undoable or approval:
+                await _record_undo(ctx, action_name, message, snapshot, outcome)
             await ctx.deps.report("completed", message)
             return outcome
 
@@ -138,9 +182,7 @@ def _approval_args(func: Callable[..., object], kwargs: JsonObject) -> JsonObjec
     return args
 
 
-def _inject_user_input(
-    func: Callable[..., object], kwargs: JsonObject, user_input: str
-) -> None:
+def _inject_user_input(func: Callable[..., object], kwargs: JsonObject, user_input: str) -> None:
     """Pass approval dialog input into the tool's secret parameter."""
     if not user_input:
         return

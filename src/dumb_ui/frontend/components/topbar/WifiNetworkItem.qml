@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -58,11 +60,11 @@ Rectangle {
             DumbTextField {
                 id: pwd
                 Layout.fillWidth: true; implicitHeight: 28
-                placeholderText: qsTr("Пароль..."); echoMode: TextInput.Password
+                placeholderText: qsTr("Password..."); echoMode: TextInput.Password
                 onAccepted: { item.connectClicked(item.network.ssid, text); text = "" }
             }
             DumbButton {
-                text: qsTr("ОК"); implicitWidth: 40; implicitHeight: 28
+                text: qsTr("OK"); implicitWidth: 40; implicitHeight: 28
                 onClicked: { item.connectClicked(item.network.ssid, pwd.text); pwd.text = "" }
             }
         }

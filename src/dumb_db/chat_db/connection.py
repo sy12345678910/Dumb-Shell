@@ -61,6 +61,18 @@ class DatabaseConnection:
                 updated_at TEXT NOT NULL
             );
         """)
+        await self._conn.execute("""
+            CREATE TABLE IF NOT EXISTS undo_history (
+                id TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                tool_name TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                reversible INTEGER NOT NULL,
+                blob_path TEXT,
+                restore_payload_json TEXT NOT NULL,
+                is_reverted INTEGER NOT NULL DEFAULT 0
+            );
+        """)
         await self._conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id ASC);"
         )

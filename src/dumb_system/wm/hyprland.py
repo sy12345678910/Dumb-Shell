@@ -74,10 +74,13 @@ class HyprlandAdapter(BaseWmAdapter):
         data = await self._request("j/clients")
         if not isinstance(data, list):
             return []
-        return parse_clients(data)
+        return self.apply_window_icons(parse_clients(data))
 
     async def get_active_window(self) -> WindowSchema | None:
-        return parse_active_window(await self._request("j/activewindow"))
+        window = parse_active_window(await self._request("j/activewindow"))
+        if window is not None:
+            self.apply_window_icons([window])
+        return window
 
     async def focus_window(self, window_id: str) -> bool:
         return await self._request(f"dispatch focuswindow address:{window_id}") == "ok"

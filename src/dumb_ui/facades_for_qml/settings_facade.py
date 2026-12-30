@@ -27,17 +27,19 @@ class SettingsFacade(QObject):
         parent: QObject | None = None,
         runner: AsyncOperationRunner | None = None,
         core_facade_getter: Callable[[], "CoreFacade | None"] | None = None,
+        localization: QObject | None = None,
     ) -> None:
         super().__init__(parent)
         self._service = SettingsService(self, runner=runner)
         self._get_core_facade = core_facade_getter or (lambda: None)
+        self._localization = localization
         self._service.settingsChanged.connect(self.settingsChanged)
         self._service.dirtyChanged.connect(self.dirtyChanged)
         self._service.fontScaleChanged.connect(self.fontScaleChanged)
         self._service.fontFamilyChanged.connect(self.fontFamilyChanged)
         self._service.accentPresetChanged.connect(self.accentPresetChanged)
         self._service.isDarkChanged.connect(self.isDarkChanged)
-        self._service.languageChanged.connect(self.languageChanged)
+        self._service.languageChanged.connect(self._on_language_changed)
         self._service.dbusTimeoutChanged.connect(self._on_dbus_timeout_changed)
 
     @Property(bool, notify=isDarkChanged)
@@ -123,6 +125,11 @@ class SettingsFacade(QObject):
     @Slot(str)
     def setLanguage(self, lang: str) -> None:
         self._service.set_value("language", lang)
+
+    def _on_language_changed(self, lang: str) -> None:
+        self.languageChanged.emit(lang)
+        if self._localization is not None:
+            self._localization.setLocale(lang)
 
     @Slot(str)
     def setDefaultModel(self, model: str) -> None:

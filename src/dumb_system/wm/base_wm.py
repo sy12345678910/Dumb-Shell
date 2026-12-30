@@ -3,6 +3,7 @@ import inspect
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Awaitable, Callable
 
+from dumb_system.wm.icons import resolve_icon_path
 from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
 
 WmEventCallback = Callable[[WmEventSchema], Awaitable[None] | None]
@@ -29,6 +30,21 @@ class BaseWmAdapter(ABC):
     @abstractmethod
     async def get_active_window(self) -> WindowSchema | None:
         """Return the currently focused window, or None if no window is focused."""
+
+    async def get_window_icon(self, window_id: str) -> str | None:
+        """Return the app icon file path for `window_id`, or None if unknown."""
+        for window in await self.get_windows():
+            if window.id == window_id:
+                return window.icon or None
+        return None
+
+    @staticmethod
+    def apply_window_icons(windows: list[WindowSchema]) -> list[WindowSchema]:
+        """Fill `WindowSchema.icon` from each window's app_id (cached lookup)."""
+        for window in windows:
+            if not window.icon:
+                window.icon = resolve_icon_path(window.app_id) or ""
+        return windows
 
     @abstractmethod
     async def focus_window(self, window_id: str) -> bool:

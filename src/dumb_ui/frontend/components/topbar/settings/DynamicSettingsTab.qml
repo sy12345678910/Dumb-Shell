@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import themes
@@ -36,6 +37,7 @@ ColumnLayout {
     Repeater {
         model: settingsFacade.getSchemaFields(root.category)
         delegate: SettingRow {
+            id: settingDelegate
             required property var modelData
 
             Layout.fillWidth: true
@@ -43,7 +45,7 @@ ColumnLayout {
             subtitle: modelData.description ? qsTranslate("SettingsSchema", modelData.description) : ""
 
             SchemaSettingControl {
-                fieldData: modelData
+                fieldData: settingDelegate.modelData
                 onValueCommitted: function(key, val) {
                     root.applySideEffects(key, val)
                 }

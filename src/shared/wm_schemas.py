@@ -19,6 +19,7 @@ class WindowSchema(_WmBase):
     workspace_id: int
     is_focused: bool = False
     is_fullscreen: bool = False
+    icon: str = ""
 
 
 class WmEventSchema(_WmBase):

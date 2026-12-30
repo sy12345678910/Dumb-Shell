@@ -4,6 +4,7 @@ from dumb_db.chat_db.connection import DatabaseConnection
 from dumb_db.chat_db.uow import ChatUnitOfWork
 from shared.chat_schemas import ChatMessageSchema, ChatSessionSchema
 from shared.memory_schemas import MemoryEntrySchema
+from shared.undo_schemas import UndoEntrySchema
 
 
 class ChatStorageFacade:
@@ -78,6 +79,26 @@ class ChatStorageFacade:
         async with ChatUnitOfWork(self._connection) as uow:
             assert uow.memories is not None
             return await uow.memories.delete(memory_id)
+
+    async def add_undo_entry(self, entry: UndoEntrySchema, max_entries: int) -> list[str]:
+        async with ChatUnitOfWork(self._connection) as uow:
+            assert uow.undo is not None
+            return await uow.undo.add(entry, max_entries)
+
+    async def list_undo_entries(self, limit: int = 50) -> list[UndoEntrySchema]:
+        async with ChatUnitOfWork(self._connection) as uow:
+            assert uow.undo is not None
+            return await uow.undo.list_entries(limit)
+
+    async def mark_undo_reverted(self, entry_id: str) -> bool:
+        async with ChatUnitOfWork(self._connection) as uow:
+            assert uow.undo is not None
+            return await uow.undo.mark_reverted(entry_id)
+
+    async def clear_undo_history(self) -> list[str]:
+        async with ChatUnitOfWork(self._connection) as uow:
+            assert uow.undo is not None
+            return await uow.undo.clear()
 
     async def close(self) -> None:
         await self._connection.close()

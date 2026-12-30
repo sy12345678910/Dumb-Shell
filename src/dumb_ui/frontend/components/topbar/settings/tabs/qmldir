@@ -1,3 +1,5 @@
 AITab 1.0 AITab.qml
 InterfaceTab 1.0 InterfaceTab.qml
 SystemTab 1.0 SystemTab.qml
+TopBarTab 1.0 TopBarTab.qml
+UndoTab 1.0 UndoTab.qml

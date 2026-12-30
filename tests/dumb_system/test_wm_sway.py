@@ -131,7 +131,7 @@ async def test_i3_adapter_roundtrip_over_fake_socket(tmp_path, monkeypatch) -> N
                 reply = i3_reply(msg_type, json.dumps(_WORKSPACES).encode())
             elif msg_type == TYPE_COMMAND:
                 commands.append(payload.decode())
-                reply = i3_reply(msg_type)
+                reply = i3_reply(msg_type, b'[{"success": true}]')
             else:
                 reply = i3_reply(msg_type)
             writer.write(reply)
@@ -187,7 +187,8 @@ async def test_sway_adapter_uses_number_workspace_syntax(monkeypatch, tmp_path) 
         msg_type, payload = await read_i3_message(reader)
         if msg_type == TYPE_COMMAND:
             commands.append(payload.decode())
-        writer.write(i3_reply(msg_type, b"[]" if msg_type != TYPE_COMMAND else b""))
+        reply_body = b'[{"success": true}]' if msg_type == TYPE_COMMAND else b"[]"
+        writer.write(i3_reply(msg_type, reply_body))
         await writer.drain()
 
     async with serve_unix(sock, handler):

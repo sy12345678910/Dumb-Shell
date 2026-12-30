@@ -1,5 +1,6 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import themes
@@ -7,7 +8,6 @@ import ui_components
 
 DumbToolButton {
     id: control
-    property string iconPath: ""
     property string labelText: ""
     property real iconRotation: 0 
 

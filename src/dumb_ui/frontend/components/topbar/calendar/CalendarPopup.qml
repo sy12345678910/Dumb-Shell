@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -64,6 +65,7 @@ Popup {
             spacing: 2
 
             delegate: Text {
+                required property string shortName
                 text: shortName
                 color: Theme.textPrimary
                 opacity: 0.5
@@ -83,6 +85,7 @@ Popup {
             spacing: 2
 
             delegate: CalendarDayCell {
+                required property var model
                 dayNumber: model.day
                 isCurrentMonth: model.month === grid.month
                 isToday: model.day === popup.today.getDate() &&

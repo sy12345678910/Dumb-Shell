@@ -1,8 +1,10 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import themes
 
 SystemSlider {
-    title: sysFacade.muted ? qsTr("Гучність (вимк.)") : qsTr("Гучність")
+    title: sysFacade.muted ? qsTr("Volume (muted)") : qsTr("Volume")
     iconPath: Theme.icon(
         (sysFacade.muted || sysFacade.volume === 0)
             ? "volume_off"

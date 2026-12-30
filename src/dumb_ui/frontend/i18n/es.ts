@@ -1,349 +1,437 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE TS>
 <TS version="2.1" language="es">
-    <context>
-        <name>AITab</name>
-        <message>
-            <source>ШІ</source>
-            <translation>IA</translation>
-        </message>
-    </context>
-    <context>
-        <name>AppearanceTab</name>
-        <message>
-            <source>Вигляд та Тема</source>
-            <translation>Apariencia y tema</translation>
-        </message>
-        <message>
-            <source>Темний режим</source>
-            <translation>Modo oscuro</translation>
-        </message>
-        <message>
-            <source>Перемикання між світлою та темною палітрою</source>
-            <translation>Cambiar entre paleta clara y oscura</translation>
-        </message>
-        <message>
-            <source>Позиція верхньої панелі</source>
-            <translation>Posición de la barra superior</translation>
-        </message>
-        <message>
-            <source>Зверху</source>
-            <translation>Arriba</translation>
-        </message>
-        <message>
-            <source>Знизу</source>
-            <translation>Abajo</translation>
-        </message>
-        <message>
-            <source>Шрифт інтерфейсу</source>
-            <translation>Fuente de la interfaz</translation>
-        </message>
-        <message>
-            <source>Розмиття фону (Blur)</source>
-            <translation>Desenfoque de fondo (Blur)</translation>
-        </message>
-    </context>
-    <context>
-        <name>ApprovalDialog</name>
-        <message>
-            <source>Підтвердження дії</source>
-            <translation>Confirmación de acción</translation>
-        </message>
-        <message>
-            <source>Введіть значення (наприклад, пароль)...</source>
-            <translation>Introduce un valor (p. ej. contraseña)...</translation>
-        </message>
-        <message>
-            <source>Відхилити</source>
-            <translation>Rechazar</translation>
-        </message>
-        <message>
-            <source>Надіслати</source>
-            <translation>Enviar</translation>
-        </message>
-        <message>
-            <source>Підтвердити</source>
-            <translation>Confirmar</translation>
-        </message>
-    </context>
-    <context>
-        <name>ChatHistoryView</name>
-        <message>
-            <source>Історія чатів</source>
-            <translation>Historial de chats</translation>
-        </message>
-        <message>
-            <source>Чатів ще немає</source>
-            <translation>Aún no hay chats</translation>
-        </message>
-    </context>
-    <context>
-        <name>ChatView</name>
-        <message>
-            <source>Дії агента</source>
-            <translation>Acciones del agente</translation>
-        </message>
-    </context>
-    <context>
-        <name>GeneralTab</name>
-        <message>
-            <source>Загальні налаштування</source>
-            <translation>Ajustes generales</translation>
-        </message>
-        <message>
-            <source>Автозапуск Dumb Shell</source>
-            <translation>Inicio automático de Dumb Shell</translation>
-        </message>
-        <message>
-            <source>Запускати панель автоматично при старті сесії</source>
-            <translation>Iniciar el panel automáticamente al entrar en la sesión</translation>
-        </message>
-        <message>
-            <source>Показувати спливаючі сповіщення</source>
-            <translation>Mostrar notificaciones emergentes</translation>
-        </message>
-        <message>
-            <source>Системні повідомлення у верхньому куті</source>
-            <translation>Mensajes del sistema en la esquina superior</translation>
-        </message>
-        <message>
-            <source>Мова інтерфейсу</source>
-            <translation>Idioma de la interfaz</translation>
-        </message>
-        <message>
-            <source>Домашня директорія</source>
-            <translation>Directorio personal</translation>
-        </message>
-        <message>
-            <source>Скасувати</source>
-            <translation>Cancelar</translation>
-        </message>
-        <message>
-            <source>Зберегти</source>
-            <translation>Guardar</translation>
-        </message>
-    </context>
-    <context>
-        <name>InterfaceTab</name>
-        <message>
-            <source>Інтерфейс</source>
-            <translation>Interfaz</translation>
-        </message>
-    </context>
-    <context>
-        <name>LeftBar</name>
-        <message>
-            <source>Налаштування</source>
-            <translation>Ajustes</translation>
-        </message>
-        <message>
-            <source>Перезапустити UI</source>
-            <translation>Reiniciar interfaz</translation>
-        </message>
-    </context>
-    <context>
-        <name>PowerPopup</name>
-        <message>
-            <source>Живлення</source>
-            <translation>Energía</translation>
-        </message>
-        <message>
-            <source>Сплячий режим</source>
-            <translation>Suspender</translation>
-        </message>
-        <message>
-            <source>Вийти із системи</source>
-            <translation>Cerrar sesión</translation>
-        </message>
-        <message>
-            <source>Перезавантажити</source>
-            <translation>Reiniciar</translation>
-        </message>
-        <message>
-            <source>Вимкнути ПК</source>
-            <translation>Apagar PC</translation>
-        </message>
-        <message>
-            <source>Підтвердити: %1?</source>
-            <translation>¿Confirmar: %1?</translation>
-        </message>
-    </context>
-    <context>
-        <name>PromptBox</name>
-        <message>
-            <source>Введіть повідомлення або команду...</source>
-            <translation>Escribe un mensaje o comando...</translation>
-        </message>
-    </context>
-    <context>
-        <name>PromptInput</name>
-        <message>
-            <source>Введіть повідомлення або команду...</source>
-            <translation>Escribe un mensaje o comando...</translation>
-        </message>
-    </context>
-    <context>
-        <name>SettingsPopup</name>
-        <message>
-            <source>Загальні</source>
-            <translation>General</translation>
-        </message>
-        <message>
-            <source>Вигляд та Тема</source>
-            <translation>Apariencia y tema</translation>
-        </message>
-        <message>
-            <source>Звук і Екран</source>
-            <translation>Sonido y pantalla</translation>
-        </message>
-        <message>
-            <source>Мережа</source>
-            <translation>Red</translation>
-        </message>
-        <message>
-            <source>Система і Логи</source>
-            <translation>Sistema y registros</translation>
-        </message>
-        <message>
-            <source>Про оболонку</source>
-            <translation>Acerca del shell</translation>
-        </message>
-        <message>
-            <source>Інтерфейс</source>
-            <translation>Interfaz</translation>
-        </message>
-        <message>
-            <source>ШІ</source>
-            <translation>IA</translation>
-        </message>
-        <message>
-            <source>Система</source>
-            <translation>Sistema</translation>
-        </message>
-    </context>
-    <context>
-        <name>SystemTab</name>
-        <message>
-            <source>Система</source>
-            <translation>Sistema</translation>
-        </message>
-        <message>
-            <source>Скинути налаштування</source>
-            <translation>Restablecer ajustes</translation>
-        </message>
-        <message>
-            <source>Повернути всі налаштування до значень за замовчуванням</source>
-            <translation>Restaurar todos los ajustes a los valores predeterminados</translation>
-        </message>
-        <message>
-            <source>Скинути</source>
-            <translation>Restablecer</translation>
-        </message>
-    </context>
-    <context>
-        <name>TopBar</name>
-        <message>
-            <source>Яскравість</source>
-            <translation>Brillo</translation>
-        </message>
-        <message>
-            <source>Wi-Fi вимк.</source>
-            <translation>Wi-Fi desactivado</translation>
-        </message>
-    </context>
-    <context>
-        <name>VolumeSlider</name>
-        <message>
-            <source>Гучність (вимк.)</source>
-            <translation>Volumen (silenciado)</translation>
-        </message>
-        <message>
-            <source>Гучність</source>
-            <translation>Volumen</translation>
-        </message>
-    </context>
-    <context>
-        <name>WifiNetworkItem</name>
-        <message>
-            <source>Пароль...</source>
-            <translation>Contraseña...</translation>
-        </message>
-        <message>
-            <source>ОК</source>
-            <translation>Aceptar</translation>
-        </message>
-    </context>
-    <context>
-        <name>WifiPopup</name>
-        <message>
-            <source>Wi-Fi вимкнено</source>
-            <translation>Wi-Fi desactivado</translation>
-        </message>
-        <message>
-            <source>Відключити (%1)</source>
-            <translation>Desconectar (%1)</translation>
-        </message>
-    </context>
-    <context>
-        <name>SettingsSchema</name>
-        <message>
-            <source>Темний режим</source>
-            <translation>Modo oscuro</translation>
-        </message>
-        <message>
-            <source>Перемикання між світлою та темною палітрою</source>
-            <translation>Cambiar entre paleta clara y oscura</translation>
-        </message>
-        <message>
-            <source>Акцентний колір</source>
-            <translation>Color de acento</translation>
-        </message>
-        <message>
-            <source>Вибір основного кольору інтерфейсу</source>
-            <translation>Elegir color principal de la interfaz</translation>
-        </message>
-        <message>
-            <source>Масштаб шрифтів</source>
-            <translation>Escala de fuente</translation>
-        </message>
-        <message>
-            <source>Зміна розміру тексту в інтерфейсі</source>
-            <translation>Ajustar el tamaño del texto de la interfaz</translation>
-        </message>
-        <message>
-            <source>Мова інтерфейсу</source>
-            <translation>Idioma de la interfaz</translation>
-        </message>
-        <message>
-            <source>Модель за замовчуванням</source>
-            <translation>Modelo predeterminado</translation>
-        </message>
-        <message>
-            <source>Модель, яка використовується для нових чатів</source>
-            <translation>Modelo usado para nuevos chats</translation>
-        </message>
-        <message>
-            <source>Температура</source>
-            <translation>Temperatura</translation>
-        </message>
-        <message>
-            <source>Творчість відповідей (0.0 - 2.0)</source>
-            <translation>Creatividad de las respuestas (0.0 - 2.0)</translation>
-        </message>
-        <message>
-            <source>Ліміт історії</source>
-            <translation>Límite de historial</translation>
-        </message>
-        <message>
-            <source>Кількість повідомлень, що зберігаються в контексті</source>
-            <translation>Cantidad de mensajes guardados en el contexto</translation>
-        </message>
-        <message>
-            <source>Шрифт інтерфейсу</source>
-            <translation>Fuente de la interfaz</translation>
-        </message>
-        <message>
-            <source>Вибір основного шрифту інтерфейсу</source>
-            <translation>Elegir fuente principal de la interfaz</translation>
-        </message>
-    </context>
+<context>
+    <name>AITab</name>
+    <message>
+        <location filename="../components/topbar/settings/tabs/AITab.qml" line="8"/>
+        <source>AI</source>
+        <translation>IA</translation>
+    </message>
+</context>
+<context>
+    <name>AppPanelPopup</name>
+    <message>
+        <location filename="../components/topbar/AppPanelPopup.qml" line="39"/>
+        <source>Applications</source>
+        <translation>Aplicaciones</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/AppPanelPopup.qml" line="48"/>
+        <source>Search applications…</source>
+        <translation>Buscar aplicaciones…</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/AppPanelPopup.qml" line="112"/>
+        <source>No applications</source>
+        <translation>Sin aplicaciones</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/AppPanelPopup.qml" line="112"/>
+        <source>No applications found</source>
+        <translation>No se encontraron aplicaciones</translation>
+    </message>
+</context>
+<context>
+    <name>ApprovalDialog</name>
+    <message>
+        <location filename="../components/chat/ApprovalDialog.qml" line="52"/>
+        <source>Action confirmation</source>
+        <translation>Confirmación de acción</translation>
+    </message>
+    <message>
+        <location filename="../components/chat/ApprovalDialog.qml" line="87"/>
+        <source>Enter value (e.g. password)...</source>
+        <translation>Ingrese valor (ej. contraseña)...</translation>
+    </message>
+    <message>
+        <location filename="../components/chat/ApprovalDialog.qml" line="99"/>
+        <source>Decline</source>
+        <translation>Rechazar</translation>
+    </message>
+    <message>
+        <location filename="../components/chat/ApprovalDialog.qml" line="104"/>
+        <source>Send</source>
+        <translation>Enviar</translation>
+    </message>
+    <message>
+        <location filename="../components/chat/ApprovalDialog.qml" line="104"/>
+        <source>Confirm</source>
+        <translation>Confirmar</translation>
+    </message>
+</context>
+<context>
+    <name>BrightnessComponent</name>
+    <message>
+        <location filename="../components/topbar/BrightnessComponent.qml" line="16"/>
+        <source>Brightness</source>
+        <translation>Brillo</translation>
+    </message>
+</context>
+<context>
+    <name>ChatHistoryView</name>
+    <message>
+        <location filename="../components/chat/ChatHistoryView.qml" line="27"/>
+        <source>Chat history</source>
+        <translation>Historial de chats</translation>
+    </message>
+    <message>
+        <location filename="../components/chat/ChatHistoryView.qml" line="56"/>
+        <source>No chats yet</source>
+        <translation>Aún sin chats</translation>
+    </message>
+</context>
+<context>
+    <name>ChatView</name>
+    <message>
+        <location filename="../components/chat/ChatView.qml" line="79"/>
+        <source>Agent actions</source>
+        <translation>Acciones del agente</translation>
+    </message>
+</context>
+<context>
+    <name>InterfaceTab</name>
+    <message>
+        <location filename="../components/topbar/settings/tabs/InterfaceTab.qml" line="8"/>
+        <source>Interface</source>
+        <translation>Interfaz</translation>
+    </message>
+</context>
+<context>
+    <name>PowerPopup</name>
+    <message>
+        <location filename="../components/topbar/PowerPopup.qml" line="24"/>
+        <source>Power</source>
+        <translation>Energía</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/PowerPopup.qml" line="33"/>
+        <source>Sleep</source>
+        <translation>Suspender</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/PowerPopup.qml" line="34"/>
+        <source>Log out</source>
+        <translation>Cerrar sesión</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/PowerPopup.qml" line="35"/>
+        <source>Reboot</source>
+        <translation>Reiniciar</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/PowerPopup.qml" line="36"/>
+        <source>Power off</source>
+        <translation>Apagar</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/PowerPopup.qml" line="58"/>
+        <source>Confirm: %1?</source>
+        <translation>¿Confirmar: %1?</translation>
+    </message>
+</context>
+<context>
+    <name>PromptBox</name>
+    <message>
+        <location filename="../components/promptBox/PromptBox.qml" line="12"/>
+        <source>Enter a message or command...</source>
+        <translation>Ingrese un mensaje o comando...</translation>
+    </message>
+</context>
+<context>
+    <name>PromptInput</name>
+    <message>
+        <location filename="../components/promptBox/PromptInput.qml" line="13"/>
+        <source>Enter a message or command...</source>
+        <translation>Ingrese un mensaje o comando...</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPopup</name>
+    <message>
+        <location filename="../components/topbar/settings/SettingsPopup.qml" line="19"/>
+        <source>Interface</source>
+        <translation>Interfaz</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/SettingsPopup.qml" line="20"/>
+        <source>AI</source>
+        <translation>IA</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/SettingsPopup.qml" line="21"/>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/SettingsPopup.qml" line="22"/>
+        <source>TopBar</source>
+        <translation>TopBar</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsSchema</name>
+    <message>
+        <source>Dark mode</source>
+        <translation>Modo oscuro</translation>
+    </message>
+    <message>
+        <source>Switch between light and dark palette</source>
+        <translation>Cambiar entre paleta clara y oscura</translation>
+    </message>
+    <message>
+        <source>Accent color</source>
+        <translation>Color de acento</translation>
+    </message>
+    <message>
+        <source>Choose primary interface color</source>
+        <translation>Elegir color principal de la interfaz</translation>
+    </message>
+    <message>
+        <source>Font scale</source>
+        <translation>Escala de fuente</translation>
+    </message>
+    <message>
+        <source>Adjust interface text size</source>
+        <translation>Ajustar tamaño del texto de la interfaz</translation>
+    </message>
+    <message>
+        <source>Interface font</source>
+        <translation>Fuente de la interfaz</translation>
+    </message>
+    <message>
+        <source>Choose primary interface font</source>
+        <translation>Elegir fuente principal de la interfaz</translation>
+    </message>
+    <message>
+        <source>Interface language</source>
+        <translation>Idioma de la interfaz</translation>
+    </message>
+    <message>
+        <source>Default model</source>
+        <translation>Modelo predeterminado</translation>
+    </message>
+    <message>
+        <source>Model used for new chats</source>
+        <translation>Modelo usado para nuevos chats</translation>
+    </message>
+    <message>
+        <source>Temperature</source>
+        <translation>Temperatura</translation>
+    </message>
+    <message>
+        <source>Response creativity (0.0 - 2.0)</source>
+        <translation>Creatividad de respuesta (0.0 - 2.0)</translation>
+    </message>
+    <message>
+        <source>History limit</source>
+        <translation>Límite de historial</translation>
+    </message>
+    <message>
+        <source>Number of messages kept in context</source>
+        <translation>Número de mensajes guardados en contexto</translation>
+    </message>
+    <message>
+        <source>D-Bus timeout</source>
+        <translation>Tiempo de espera D-Bus</translation>
+    </message>
+    <message>
+        <source>Time to wait for a response from dumb-core (seconds)</source>
+        <translation>Tiempo de espera de respuesta de dumb-core (segundos)</translation>
+    </message>
+</context>
+<context>
+    <name>SystemTab</name>
+    <message>
+        <location filename="../components/topbar/settings/tabs/SystemTab.qml" line="14"/>
+        <source>System</source>
+        <translation>Sistema</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/SystemTab.qml" line="18"/>
+        <source>Reset settings</source>
+        <translation>Restablecer configuración</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/SystemTab.qml" line="19"/>
+        <source>Restore all settings to default values</source>
+        <translation>Restaurar toda la configuración a valores predeterminados</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/SystemTab.qml" line="21"/>
+        <source>Reset</source>
+        <translation>Restablecer</translation>
+    </message>
+</context>
+<context>
+    <name>TopBarSlot</name>
+    <message>
+        <location filename="../components/topbar/TopBarSlot.qml" line="81"/>
+        <source>Hide</source>
+        <translation>Ocultar</translation>
+    </message>
+</context>
+<context>
+    <name>TopBarTab</name>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="71"/>
+        <source>TopBar</source>
+        <translation>TopBar</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="77"/>
+        <source>Choose a zone for each top bar widget</source>
+        <translation>Elegir zona para cada widget de la barra superior</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="15"/>
+        <source>Left</source>
+        <translation>Izquierda</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="16"/>
+        <source>Center</source>
+        <translation>Centro</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="17"/>
+        <source>Right</source>
+        <translation>Derecha</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="18"/>
+        <source>Hidden</source>
+        <translation>Oculto</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="21"/>
+        <source>Workspaces</source>
+        <translation>Espacios de trabajo</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="22"/>
+        <source>Active window</source>
+        <translation>Ventana activa</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="23"/>
+        <source>Clock</source>
+        <translation>Reloj</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="24"/>
+        <source>Audio</source>
+        <translation>Audio</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="25"/>
+        <source>Wi-Fi</source>
+        <translation>Wi-Fi</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="26"/>
+        <source>Brightness</source>
+        <translation>Brillo</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="27"/>
+        <source>Terminal</source>
+        <translation>Terminal</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="28"/>
+        <source>Theme</source>
+        <translation>Tema</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="29"/>
+        <source>Settings</source>
+        <translation>Configuración</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="30"/>
+        <source>Applications</source>
+        <translation>Aplicaciones</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/settings/tabs/TopBarTab.qml" line="31"/>
+        <source>Power</source>
+        <translation>Energía</translation>
+    </message>
+</context>
+<context>
+    <name>VolumeSlider</name>
+    <message>
+        <location filename="../components/topbar/VolumeSlider.qml" line="7"/>
+        <source>Volume (muted)</source>
+        <translation>Volumen (silenciado)</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/VolumeSlider.qml" line="7"/>
+        <source>Volume</source>
+        <translation>Volumen</translation>
+    </message>
+</context>
+<context>
+    <name>WifiComponent</name>
+    <message>
+        <location filename="../components/topbar/WifiComponent.qml" line="8"/>
+        <source>Wi-Fi off</source>
+        <translation>Wi-Fi apagado</translation>
+    </message>
+</context>
+<context>
+    <name>WifiNetworkItem</name>
+    <message>
+        <location filename="../components/topbar/WifiNetworkItem.qml" line="63"/>
+        <source>Password...</source>
+        <translation>Contraseña...</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/WifiNetworkItem.qml" line="67"/>
+        <source>OK</source>
+        <translation>Aceptar</translation>
+    </message>
+</context>
+<context>
+    <name>WifiPopup</name>
+    <message>
+        <location filename="../components/topbar/WifiPopup.qml" line="40"/>
+        <source>Wi-Fi disabled</source>
+        <translation>Wi-Fi desactivado</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/WifiPopup.qml" line="63"/>
+        <source>Disconnect (%1)</source>
+        <translation>Desconectar (%1)</translation>
+    </message>
+</context>
+<context>
+    <name>WindowsPopup</name>
+    <message>
+        <location filename="../components/topbar/WindowsPopup.qml" line="30"/>
+        <source>Windows</source>
+        <translation>Ventanas</translation>
+    </message>
+    <message>
+        <location filename="../components/topbar/WindowsPopup.qml" line="101"/>
+        <source>No windows</source>
+        <translation>Sin ventanas</translation>
+    </message>
+</context>
+<context>
+    <name>ContextMenu</name>
+    <message>
+        <source>Copy</source>
+        <translation>Copiar</translation>
+    </message>
+    <message>
+        <source>Paste</source>
+        <translation>Pegar</translation>
+    </message>
+    <message>
+        <source>TopBar Settings</source>
+        <translation>Configuración TopBar</translation>
+    </message>
+</context>
 </TS>

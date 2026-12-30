@@ -6,12 +6,14 @@ import QtQuick.Layouts
 import themes
 import ui_components
 
+
 Item {
     id: root
 
     required property string messageRole
     required property string content
     required property string modelName
+    property var contextMenu: null
 
     readonly property real maxBubbleWidth: Math.max(48, Math.min(width * 0.75, 520))
 
@@ -60,6 +62,27 @@ Item {
                         width: Math.min(implicitWidth, Math.max(1, root.maxBubbleWidth - 24))
                         text: root.content
                         color: root.messageRole === "user" ? Theme.bg : Theme.textPrimary
+
+                        MouseArea {
+                            anchors.fill: parent
+                            acceptedButtons: Qt.RightButton
+                            onClicked: function(mouse) {
+                                const menu = root.contextMenu
+                                if (menu) {
+                                    const pos = mapToItem(null, mouse.x, mouse.y)
+                                    menu.openForText(function() {
+                                        copyHelper.text = root.content
+                                        copyHelper.selectAll()
+                                        copyHelper.copy()
+                                    }, pos.x, pos.y)
+                                }
+                            }
+                        }
+                    }
+
+                    TextEdit {
+                        id: copyHelper
+                        visible: false
                     }
                 }
             }

@@ -5,11 +5,13 @@ import contextlib
 import logging
 from collections.abc import Callable
 
+from dumb_system.apps import AppLauncher
 from dumb_system.hardware.audio import AudioController
 from dumb_system.hardware.brightness import BrightnessController
 from dumb_system.hardware.power import PowerController
 from dumb_system.hardware.terminal import start_terminal
 from dumb_system.hardware.wifi.service import WifiService
+from dumb_system.undo import UndoBlobStorage
 from dumb_system.wm import create_wm_adapter
 from shared.system_schemas import AudioStateSchema, WifiStatusSchema
 from shared.wm_schemas import WmEventSchema
@@ -25,6 +27,8 @@ class SystemManager:
         self.brightness = BrightnessController(self._emit_brightness)
         self.wifi = WifiService(self._emit_wifi)
         self.power = PowerController()
+        self.apps = AppLauncher()
+        self.undo = UndoBlobStorage()
         self.wm = create_wm_adapter()
 
         self.on_audio_change: Callable[[AudioStateSchema], None] | None = None

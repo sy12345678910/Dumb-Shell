@@ -23,6 +23,7 @@ RowLayout {
     Repeater {
         model: Object.keys(settingsFacade.accentPresets)
         delegate: Item {
+            id: presetDelegate
             required property string modelData
             implicitWidth: 32
             implicitHeight: 32
@@ -33,20 +34,20 @@ RowLayout {
                 anchors.fill: parent
                 anchors.margins: 2
                 radius: 6
-                color: settingsFacade.accentPresets[modelData][Theme.isDark ? 1 : 0]
-                border.color: root.selectedPreset === modelData
+                color: settingsFacade.accentPresets[presetDelegate.modelData][Theme.isDark ? 1 : 0]
+                border.color: root.selectedPreset === presetDelegate.modelData
                     ? Theme.textPrimary
                     : Theme.border
-                border.width: root.selectedPreset === modelData ? 3 : 1
+                border.width: root.selectedPreset === presetDelegate.modelData ? 3 : 1
 
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        root.selectedPreset = modelData
-                        settingsFacade.setValue(root.fieldKey, modelData)
+                        root.selectedPreset = presetDelegate.modelData
+                        settingsFacade.setValue(root.fieldKey, presetDelegate.modelData)
                         settingsFacade.autoSave()
-                        root.valueCommitted(modelData)
+                        root.valueCommitted(presetDelegate.modelData)
                     }
                 }
             }

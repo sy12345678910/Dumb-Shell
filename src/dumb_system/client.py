@@ -1,5 +1,6 @@
 """Async D-Bus client for the dumb-system daemon (org.dumbshell.System)."""
 
+import json
 from typing import Any
 
 from dbus_fast import Message, MessageType
@@ -11,6 +12,7 @@ from shared.dbus_service_names import (
     DBUS_SYSTEM_OBJECT_PATH,
     DBUS_SYSTEM_SERVICE_NAME,
 )
+from shared.dynamic_types import JsonObject
 from shared.system_schemas import AudioStateSchema, WifiStatusSchema
 from shared.wm_schemas import WindowSchema, WorkspaceSchema
 
@@ -130,6 +132,17 @@ class DumbSystemClient:
 
     async def close_window(self, window_id: str) -> bool:
         return bool(await self._call("CloseWindow", "s", [window_id]))
+
+    async def capture_snapshot(self, path: str, entry_id: str) -> JsonObject:
+        raw = await self._call("CaptureSnapshot", "ss", [path, entry_id])
+        return json.loads(raw) if raw else {}
+
+    async def restore_snapshot(self, restore_payload: JsonObject) -> bool:
+        raw = json.dumps(restore_payload, ensure_ascii=False)
+        return bool(await self._call("RestoreSnapshot", "s", [raw]))
+
+    async def delete_snapshot_blob(self, entry_id: str) -> bool:
+        return bool(await self._call("DeleteSnapshotBlob", "s", [entry_id]))
 
     async def __aenter__(self) -> "DumbSystemClient":
         await self.connect()

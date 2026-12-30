@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
@@ -53,7 +55,7 @@ ToolButton {
                     source: iconImg
                     visible: control.colorizeIcon
                     colorization: 1.0
-                    colorizationColor: control.checked ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textPrimary
+                    colorizationColor: control.checked ? Theme.textOnAccent : Theme.textPrimary
                 }
             }
 
@@ -63,7 +65,7 @@ ToolButton {
                 font.pixelSize: Theme.scaledFont(12)
                 font.family: Theme.resolvedFontFamily
                 font.bold: control.checked
-                color: control.checked ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textPrimary
+                color: control.checked ? Theme.textOnAccent : Theme.textPrimary
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
             }

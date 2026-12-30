@@ -8,6 +8,7 @@ windows and actions go through the scripting bridge in `kwin_bridge.py`
 import asyncio
 
 from dumb_system.wm.base_wm import BaseWmAdapter, WmEventCallback
+from dumb_system.wm.icons import resolve_icon_path
 from dumb_system.wm.kwin_bridge import VDM_IFACE, VDM_PATH, KwinBridge
 from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
 
@@ -30,6 +31,7 @@ class KwinAdapter(BaseWmAdapter):
         return {uid: pos + 1 for pos, uid, _ in await self._desktops()}
 
     def _window_schema(self, raw: dict, uuid_to_id: dict[str, int]) -> WindowSchema:
+        app_key = str(raw.get("desktop_file") or raw.get("app_id") or "")
         return WindowSchema(
             id=str(raw.get("id", "")),
             app_id=str(raw.get("app_id", "")),
@@ -37,6 +39,7 @@ class KwinAdapter(BaseWmAdapter):
             workspace_id=uuid_to_id.get(str(raw.get("desktop_id") or ""), -1),
             is_focused=bool(raw.get("is_focused")),
             is_fullscreen=bool(raw.get("is_fullscreen")),
+            icon=resolve_icon_path(app_key) or "",
         )
 
     # ------------------------------------------------------------ workspaces

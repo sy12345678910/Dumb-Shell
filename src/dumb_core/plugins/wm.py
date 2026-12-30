@@ -25,6 +25,15 @@ async def _system_client() -> DumbSystemClient:
     return _client
 
 
+async def close_system_client() -> None:
+    """Close the shared DumbSystemClient used by WM tools."""
+    global _client
+    async with _client_lock:
+        if _client is not None:
+            await _client.close()
+            _client = None
+
+
 def _workspace_to_dict(ws: WorkspaceSchema) -> dict[str, Any]:
     return ws.model_dump()
 
@@ -80,7 +89,7 @@ async def focus_window(ctx: RunContext[EngineDeps], window_id: str) -> dict[str,
     return {"focused": focused, "window_id": window_id}
 
 
-@system_tool()
+@system_tool(undoable=True)
 async def move_window_to_workspace(
     ctx: RunContext[EngineDeps], window_id: str, workspace_id: int
 ) -> dict[str, Any]:

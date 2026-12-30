@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import ui_components
@@ -9,14 +11,14 @@ ColumnLayout {
     DynamicSettingsTab {
         Layout.fillWidth: true
         category: "system"
-        headerTitle: qsTr("Система")
+        headerTitle: qsTr("System")
     }
 
     SettingRow {
-        title: qsTr("Скинути налаштування")
-        subtitle: qsTr("Повернути всі налаштування до значень за замовчуванням")
+        title: qsTr("Reset settings")
+        subtitle: qsTr("Restore all settings to default values")
         DumbButton {
-            text: qsTr("Скинути")
+            text: qsTr("Reset")
             isPrimary: true
             onClicked: {
                 settingsFacade.resetToDefaults()

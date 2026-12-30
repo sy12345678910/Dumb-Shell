@@ -9,7 +9,11 @@ from shared.dbus_service_names import (
     DBUS_SYSTEM_OBJECT_PATH,
     DBUS_SYSTEM_SERVICE_NAME,
 )
-from shared.system_schemas import AudioStateSchema, WifiStatusSchema
+from shared.system_schemas import (
+    AppsSnapshotSchema,
+    AudioStateSchema,
+    WifiStatusSchema,
+)
 from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
 
 
@@ -27,6 +31,8 @@ class SystemDBusAdapter(QObject):
     workspaces_ready = Signal(object)
     windows_ready = Signal(object)
     active_window_ready = Signal(object)
+    apps_ready = Signal(object)
+    window_icon_ready = Signal(str, str)
     error_occurred = Signal(str)
 
     def __init__(
@@ -112,6 +118,16 @@ class SystemDBusAdapter(QObject):
     def start_terminal(self, cwd: str) -> None:
         self._call("StartTerminal", cwd)
 
+    def get_apps(self) -> None:
+        self._requester.call_async(
+            "GetApps",
+            on_ok=lambda raw: self._parse_and_emit(AppsSnapshotSchema, raw, self.apps_ready),
+            on_err=self.error_occurred.emit,
+        )
+
+    def launch_app(self, desktop_id: str) -> None:
+        self._call("LaunchApp", desktop_id)
+
     def get_workspaces(self) -> None:
         self._requester.call_async(
             "GetWorkspaces",
@@ -133,6 +149,14 @@ class SystemDBusAdapter(QObject):
             on_err=self.error_occurred.emit,
         )
 
+    def get_window_icon(self, window_id: str) -> None:
+        self._requester.call_async(
+            "GetWindowIcon",
+            window_id,
+            on_ok=lambda raw: self.window_icon_ready.emit(window_id, raw or ""),
+            on_err=self.error_occurred.emit,
+        )
+
     def switch_workspace(self, workspace_id: int) -> None:
         self._call("SwitchWorkspace", int(workspace_id))
 
@@ -147,6 +171,12 @@ class SystemDBusAdapter(QObject):
 
     def close_window(self, window_id: str) -> None:
         self._call("CloseWindow", window_id)
+
+    def restore_snapshot(self, restore_payload: dict[str, object]) -> None:
+        self._call("RestoreSnapshot", json.dumps(restore_payload, ensure_ascii=False))
+
+    def delete_snapshot_blob(self, entry_id: str) -> None:
+        self._call("DeleteSnapshotBlob", entry_id)
 
     def _emit_model_list(self, raw_json: str, schema_cls: type[BaseModel], target: Signal) -> None:
         try:

@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
@@ -21,7 +22,8 @@ from shared.dbus_service_names import (
 from shared.ipc_schemas import ChatCreateRequest, ChatUpdateRequest
 from shared.memory_schemas import MemoryEntrySchema
 from shared.settings_schemas import SettingsSchema
-from shared.top_bar_schema import TopBarLayoutSchema
+from shared.top_bar_schema import TopBarLayoutSchema, ZoneName
+from shared.undo_schemas import UndoEntrySchema
 
 DBusStr = Annotated[str, DBusSignature("s")]
 DBusBool = Annotated[bool, DBusSignature("b")]
@@ -30,6 +32,8 @@ DBusInt = Annotated[int, DBusSignature("i")]
 _SESSION_LIST = TypeAdapter(list[ChatSessionSchema])
 _MESSAGE_LIST = TypeAdapter(list[ChatMessageSchema])
 _MEMORY_LIST = TypeAdapter(list[MemoryEntrySchema])
+_UNDO_LIST = TypeAdapter(list[UndoEntrySchema])
+_ZONE_NAME = TypeAdapter(ZoneName)
 
 ChatStorageFactory = Callable[[], ChatStorageFacade]
 
@@ -160,6 +164,30 @@ class DbInterface(ServiceInterface):
             return await storage.delete_memory(memory_id)
 
     @method()
+    async def AddUndoEntry(self, entry_json: DBusStr, max_entries: DBusInt) -> DBusStr:
+        entry = UndoEntrySchema.model_validate_json(entry_json)
+        async with self._db_lock, self._chat_storage() as storage:
+            evicted = await storage.add_undo_entry(entry, max_entries)
+        return json.dumps(evicted)
+
+    @method()
+    async def ListUndoEntries(self, limit: DBusInt) -> DBusStr:
+        async with self._db_lock, self._chat_storage() as storage:
+            entries = await storage.list_undo_entries(limit)
+        return _UNDO_LIST.dump_json(entries).decode()
+
+    @method()
+    async def MarkUndoReverted(self, entry_id: DBusStr) -> DBusBool:
+        async with self._db_lock, self._chat_storage() as storage:
+            return await storage.mark_undo_reverted(entry_id)
+
+    @method()
+    async def ClearUndoHistory(self) -> DBusStr:
+        async with self._db_lock, self._chat_storage() as storage:
+            deleted = await storage.clear_undo_history()
+        return json.dumps(deleted)
+
+    @method()
     async def GetSnapshot(self, owner: DBusStr, name: DBusStr) -> DBusStr:
         return await self._snapshots().get_snapshot(owner, name) or ""
 
@@ -195,12 +223,9 @@ class DbInterface(ServiceInterface):
         return await self._topbar().save_layout(layout)
 
     @method()
-    async def MoveTopBarItem(
-        self, item_id: DBusStr, zone: DBusStr, index: DBusInt
-    ) -> DBusStr:
-        layout = await self._topbar().move_item(
-            item_id, zone, index if index >= 0 else None
-        )
+    async def MoveTopBarItem(self, item_id: DBusStr, zone: DBusStr, index: DBusInt) -> DBusStr:
+        zone_name = _ZONE_NAME.validate_python(zone)
+        layout = await self._topbar().move_item(item_id, zone_name, index if index >= 0 else None)
         return layout.model_dump_json()
 
 

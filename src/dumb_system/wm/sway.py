@@ -50,8 +50,9 @@ class I3WmAdapter(BaseWmAdapter):
         env_path = os.environ.get(self.socket_env)
         if env_path and Path(env_path).exists():
             return env_path
-        if self._socket_path_cache:
+        if self._socket_path_cache and Path(self._socket_path_cache).exists():
             return self._socket_path_cache
+        self._socket_path_cache = None
         runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
         candidates = [
             Path(runtime),
@@ -98,7 +99,16 @@ class I3WmAdapter(BaseWmAdapter):
                 await writer.wait_closed()
 
     async def _command(self, command: str) -> bool:
-        return await self._ipc(TYPE_COMMAND, command.encode()) is not None
+        raw = await self._ipc(TYPE_COMMAND, command.encode())
+        if not raw:
+            return False
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            return False
+        if not isinstance(data, list) or not data:
+            return False
+        return all(isinstance(item, dict) and bool(item.get("success")) for item in data)
 
     async def _get_json(self, msg_type: int) -> dict | list | None:
         raw = await self._ipc(msg_type)
@@ -143,7 +153,7 @@ class I3WmAdapter(BaseWmAdapter):
         if tree is None:
             return []
         _workspaces, windows = parse_tree(tree)
-        return windows
+        return self.apply_window_icons(windows)
 
     async def get_active_window(self) -> WindowSchema | None:
         for window in await self.get_windows():

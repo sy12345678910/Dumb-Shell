@@ -67,7 +67,8 @@ class NiriAdapter(BaseWmAdapter):
         raw = await self._request("Windows")
         if not isinstance(raw, dict) or not isinstance(raw.get("Windows"), list):
             return []
-        return [w for w in (parse_window(r) for r in raw["Windows"]) if w]
+        windows = [w for w in (parse_window(r) for r in raw["Windows"]) if w]
+        return self.apply_window_icons(windows)
 
     async def get_workspaces(self) -> list[WorkspaceSchema]:
         workspaces_raw, windows = await asyncio.gather(self._request("Workspaces"), self._windows())
@@ -91,7 +92,10 @@ class NiriAdapter(BaseWmAdapter):
         focused = raw.get("FocusedWindow")
         if not isinstance(focused, dict):
             return None
-        return parse_window(focused)
+        window = parse_window(focused)
+        if window is not None:
+            self.apply_window_icons([window])
+        return window
 
     async def focus_window(self, window_id: str) -> bool:
         wid = parse_window_id(window_id)
@@ -100,10 +104,13 @@ class NiriAdapter(BaseWmAdapter):
         return await self._action({"FocusWindow": {"id": wid}})
 
     async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
+        wid = parse_window_id(window_id)
+        if wid is None:
+            return False
         return await self._action(
             {
                 "MoveWindowToWorkspace": {
-                    "window_id": parse_window_id(window_id),
+                    "window_id": wid,
                     "reference": {"Id": workspace_id},
                     "focus": False,
                 }
@@ -115,7 +122,10 @@ class NiriAdapter(BaseWmAdapter):
         return await self._action({"FullscreenWindow": {"id": wid}})
 
     async def close_window(self, window_id: str) -> bool:
-        return await self._action({"CloseWindow": {"id": parse_window_id(window_id)}})
+        wid = parse_window_id(window_id)
+        if wid is None:
+            return False
+        return await self._action({"CloseWindow": {"id": wid}})
 
     async def listen_events(self, callback: WmEventCallback) -> None:
         path = _socket_path()

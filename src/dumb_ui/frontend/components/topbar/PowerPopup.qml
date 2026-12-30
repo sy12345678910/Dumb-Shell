@@ -21,7 +21,7 @@ ShellPopup {
         spacing: 6
 
         DumbLabel {
-            text: qsTr("Живлення")
+            text: qsTr("Power")
             color: Theme.textSecondary
             font.pixelSize: Theme.scaledFont(11)
             font.bold: true
@@ -30,10 +30,10 @@ ShellPopup {
 
         Repeater {
             model: [
-                { id: "suspend", label: qsTr("Сплячий режим"), danger: false },
-                { id: "logout", label: qsTr("Вийти із системи"), danger: false },
-                { id: "reboot", label: qsTr("Перезавантажити"), danger: true },
-                { id: "shutdown", label: qsTr("Вимкнути ПК"), danger: true }
+                { id: "suspend", label: qsTr("Sleep"), danger: false },
+                { id: "logout", label: qsTr("Log out"), danger: false },
+                { id: "reboot", label: qsTr("Reboot"), danger: true },
+                { id: "shutdown", label: qsTr("Power off"), danger: true }
             ]
 
             delegate: Button {
@@ -55,11 +55,11 @@ ShellPopup {
 
                 contentItem: Text {
                     text: actionButton.isConfirming
-                        ? qsTr("Підтвердити: %1?").arg(actionButton.modelData.label)
+                        ? qsTr("Confirm: %1?").arg(actionButton.modelData.label)
                         : actionButton.modelData.label
                     color: actionButton.isConfirming
-                        ? "#FFFFFF"
-                        : (actionButton.modelData.danger ? "#F85149" : Theme.textPrimary)
+                        ? Theme.textOnDanger
+                        : (actionButton.modelData.danger ? Theme.danger : Theme.textPrimary)
                     font.pixelSize: Theme.scaledFont(12)
                     font.bold: actionButton.isConfirming
                     verticalAlignment: Text.AlignVCenter
@@ -69,7 +69,7 @@ ShellPopup {
                 background: Rectangle {
                     radius: 8
                     color: actionButton.isConfirming
-                        ? "#DA3633"
+                        ? Theme.dangerHover
                         : (actionButton.hovered ? Theme.surfaceHover : "transparent")
                     Behavior on color { ColorAnimation { duration: 120 } }
                 }

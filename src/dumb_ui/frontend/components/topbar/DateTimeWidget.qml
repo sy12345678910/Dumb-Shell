@@ -1,8 +1,11 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import themes
 import ui_components
+import "calendar"
 
 ToolButton {
     id: control
@@ -47,5 +50,13 @@ ToolButton {
         hovered: control.hovered
         pressed: control.down
     }
+
+    CalendarPopup {
+        id: calendarPopup
+        x: control.width - width
+        y: control.height + 6
+    }
+
+    onClicked: calendarPopup.open()
 }
 

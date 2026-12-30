@@ -15,6 +15,10 @@ QtObject {
     property color textSecondary: isDark ? "#8B949E" : "#6B7280"
     property color accent: isDark ? "#58A6FF" : "#2563EB"
     property color accentHover: isDark ? "#79C0FF" : "#1D4ED8"
+    property color textOnAccent: isDark ? "#0D1117" : "#FFFFFF"
+    property color danger: isDark ? "#F85149" : "#CF222E"
+    property color dangerHover: isDark ? "#DA3633" : "#A40E26"
+    property color textOnDanger: "#FFFFFF"
 
     function applyAccentPreset(colors) {
         if (!colors)

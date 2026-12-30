@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import themes
 import ui_components
@@ -10,10 +9,11 @@ Rectangle {
     id: root
 
     property alias text: promptInput.text
-    property string placeholderText: qsTr("Введіть повідомлення або команду...")
+    property string placeholderText: qsTr("Enter a message or command...")
     property alias firstOptions: comboOne.model
     readonly property string firstValue: comboOne.currentText
     property bool isRunning: false
+    property var contextMenu: null
 
     signal submitted(string message, string option1)
     signal stopped()
@@ -83,6 +83,7 @@ Rectangle {
             Layout.fillWidth: true
             placeholderText: root.placeholderText
             isRunning: root.isRunning
+            contextMenu: root.contextMenu
 
             onSubmitRequested: root.submit()
             onStopRequested: root.stop()

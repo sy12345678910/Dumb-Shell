@@ -13,7 +13,7 @@ def settings_facade():
 def test_settings_facade_initial_state(settings_facade):
     assert settings_facade.fontScale == 1.0
     assert settings_facade.accentPreset == "blue"
-    assert settings_facade.language == "uk"
+    assert settings_facade.language == "en"
     assert settings_facade.temperature == 0.7
     assert settings_facade.historyLimit == 50
     assert not settings_facade.isDirty
@@ -36,10 +36,10 @@ def test_settings_facade_cancel_restores_memento(settings_facade):
 
 def test_settings_facade_reset_to_defaults(settings_facade):
     settings_facade.setFontScale(1.2)
-    settings_facade.setLanguage("en")
+    settings_facade.setLanguage("uk")
     settings_facade.resetToDefaults()
     assert settings_facade.fontScale == 1.0
-    assert settings_facade.language == "uk"
+    assert settings_facade.language == "en"
     assert settings_facade.isDirty
 
 

@@ -3,10 +3,10 @@ from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
 
-from dumb_db.snapshots.repository import DEFAULT_SNAPSHOT_DIR
 from shared.top_bar_schema import TopBarLayoutSchema, ZoneName
 
 TOP_BAR_FILE_NAME = "TopBar.json"
+DEFAULT_CONFIG_ROOT = Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser()
 
 _zone_adapter = TypeAdapter(ZoneName)
 
@@ -15,7 +15,7 @@ class TopBarRepository:
     """Stores the TopBar layout document in a single JSON file."""
 
     def __init__(self, directory: str | os.PathLike[str]) -> None:
-        self._path = Path(directory).expanduser() / TOP_BAR_FILE_NAME
+        self._path = Path(directory).expanduser() / "dumb_shell" / TOP_BAR_FILE_NAME
 
     def load(self) -> str | None:
         """Return the raw JSON payload or None when the file does not exist."""
@@ -41,7 +41,7 @@ class TopBarStorageFacade:
     """Async facade over TopBar.json, validated by TopBarLayoutSchema."""
 
     def __init__(self, directory: str | os.PathLike[str] | None = None) -> None:
-        root = Path(directory) if directory else DEFAULT_SNAPSHOT_DIR
+        root = Path(directory) if directory else DEFAULT_CONFIG_ROOT
         self._repository = TopBarRepository(root)
 
     async def get_layout(self) -> TopBarLayoutSchema | None:
@@ -55,9 +55,12 @@ class TopBarStorageFacade:
             return None
 
     async def load_layout(self) -> TopBarLayoutSchema:
-        """Return the stored layout or the schema defaults when missing."""
+        """Return the stored layout, persisting schema defaults when missing."""
         layout = await self.get_layout()
-        return layout if layout is not None else TopBarLayoutSchema()
+        if layout is None:
+            layout = TopBarLayoutSchema()
+            await self.save_layout(layout)
+        return layout
 
     async def save_layout(self, layout: TopBarLayoutSchema) -> bool:
         self._repository.save(layout.model_dump_json())

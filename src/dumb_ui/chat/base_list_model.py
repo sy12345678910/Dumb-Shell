@@ -15,9 +15,7 @@ class BaseListModel[T](QAbstractListModel):
             return len(self._items)
         return 0 if parent.isValid() else len(self._items)
 
-    def data(
-        self, index: QModelIndex | QPersistentModelIndex, role: int = 0
-    ) -> Any:
+    def data(self, index: QModelIndex | QPersistentModelIndex, role: int = 0) -> Any:
         if not index.isValid() or index.row() < 0 or index.row() >= len(self._items):
             return None
         return self._data_for_item(self._items[index.row()], role)

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import ui_components
@@ -11,7 +12,7 @@ Loader {
 
     signal valueCommitted(string key, var newValue)
 
-    Layout.preferredWidth: controlType === "slider" ? 240 : (item ? item.implicitWidth : -1)
+    Layout.preferredWidth: controlType === "slider" ? 240 : (item ? item.implicitWidth : -1) // qmllint disable missing-property
 
     active: true
     sourceComponent: {
@@ -21,7 +22,7 @@ Loader {
         if (controlType === "spinbox") return spinboxComp
         if (controlType === "combo") return comboComp
         if (controlType === "model_combo") return modelComboComp
-        return null
+        return textComp
     }
 
     Component {
@@ -52,6 +53,7 @@ Loader {
     Component {
         id: sliderComp
         DumbSlider {
+            id: slider
             from: root.fieldData.minimum !== undefined ? root.fieldData.minimum : 0.0
             to: root.fieldData.maximum !== undefined ? root.fieldData.maximum : 1.0
             stepSize: root.fieldData.step !== undefined ? root.fieldData.step : 0.1
@@ -66,7 +68,7 @@ Loader {
             }
             Connections {
                 target: settingsFacade
-                function onSettingsChanged() { value = Number(settingsFacade.getValue(root.fieldKey)) }
+                function onSettingsChanged() { slider.value = Number(settingsFacade.getValue(root.fieldKey)) }
             }
         }
     }
@@ -74,6 +76,7 @@ Loader {
     Component {
         id: spinboxComp
         DumbSpinBox {
+            id: spinbox
             from: root.fieldData.minimum !== undefined ? root.fieldData.minimum : 0
             to: root.fieldData.maximum !== undefined ? root.fieldData.maximum : 100
             value: Number(settingsFacade.getValue(root.fieldKey))
@@ -85,7 +88,7 @@ Loader {
             }
             Connections {
                 target: settingsFacade
-                function onSettingsChanged() { value = Number(settingsFacade.getValue(root.fieldKey)) }
+                function onSettingsChanged() { spinbox.value = Number(settingsFacade.getValue(root.fieldKey)) }
             }
         }
     }
@@ -105,6 +108,26 @@ Loader {
             fieldKey: root.fieldKey
             isModelPicker: true
             onValueCommitted: function(val) { root.valueCommitted(root.fieldKey, val) }
+        }
+    }
+
+    Component {
+        id: textComp
+        DumbTextField {
+            id: textField
+            text: String(settingsFacade.getValue(root.fieldKey) || "")
+            Layout.preferredWidth: 160
+            onEditingFinished: {
+                settingsFacade.setValue(root.fieldKey, text)
+                settingsFacade.autoSave()
+                root.valueCommitted(root.fieldKey, text)
+            }
+            Connections {
+                target: settingsFacade
+                function onSettingsChanged() {
+                    textField.text = String(settingsFacade.getValue(root.fieldKey) || "")
+                }
+            }
         }
     }
 }

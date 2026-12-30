@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Controls.impl
@@ -40,26 +41,30 @@ ComboBox {
     }
 
     delegate: ItemDelegate {
+        id: optionDelegate
+        required property int index
+        required property var modelData
+        required property var model
         width: control.width - 8
         height: 30
         highlighted: control.highlightedIndex === index
 
         background: Rectangle {
             radius: 6
-            color: highlighted ? Theme.accent : (hovered ? Theme.surfaceHover : "transparent")
+            color: optionDelegate.highlighted ? Theme.accent : (optionDelegate.hovered ? Theme.surfaceHover : "transparent")
         }
 
         contentItem: Text {
             text: {
                 if (!control.textRole)
-                    return modelData
-                var data = (modelData !== undefined && modelData !== null) ? modelData : model
+                    return optionDelegate.modelData
+                var data = (optionDelegate.modelData !== undefined && optionDelegate.modelData !== null) ? optionDelegate.modelData : optionDelegate.model
                 if (data === undefined || data === null)
                     return ""
                 var value = data[control.textRole]
                 return value !== undefined ? value : data
             }
-            color: highlighted ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textPrimary
+            color: optionDelegate.highlighted ? Theme.textOnAccent : Theme.textPrimary
             font.pixelSize: Theme.scaledFont(12)
             font.family: Theme.resolvedFontFamily
             verticalAlignment: Text.AlignVCenter

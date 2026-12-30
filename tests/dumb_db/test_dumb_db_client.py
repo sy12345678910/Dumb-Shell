@@ -73,6 +73,27 @@ async def test_client_chat_roundtrip(tmp_path):
         await server.stop()
 
 
+@requires_session_bus
+@pytest.mark.asyncio
+async def test_client_topbar_move_roundtrip(tmp_path):
+    interface = DbInterface(topbar_dir=tmp_path)
+    server = DbServer(service_name=_SERVICE, object_path=_PATH, interface=interface)
+    await server.start()
+    try:
+        async with _client() as client:
+            layout = await client.get_top_bar_layout()
+            assert "clock" in layout.center
+
+            moved = await client.move_top_bar_item("clock", "right", 0)
+            assert moved.center == [item for item in layout.center if item != "clock"]
+            assert moved.right[0] == "clock"
+
+            topbar_file = tmp_path / "dumb_shell" / "TopBar.json"
+            assert '"clock"' in topbar_file.read_text(encoding="utf-8")
+    finally:
+        await server.stop()
+
+
 @pytest.mark.asyncio
 async def test_client_rejects_unknown_snapshot_without_bus():
     client = DumbDbClient(service_name=_SERVICE, object_path=_PATH)

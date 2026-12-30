@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 from dbus_fast import Message, MessageType
@@ -15,10 +16,12 @@ from shared.memory_schemas import MemoryEntrySchema
 from shared.settings_schemas import SettingsSchema
 from shared.snapshot_schemas import SNAPSHOT_SCHEMAS
 from shared.top_bar_schema import TopBarLayoutSchema
+from shared.undo_schemas import UndoEntrySchema
 
 _SESSION_LIST = TypeAdapter(list[ChatSessionSchema])
 _MESSAGE_LIST = TypeAdapter(list[ChatMessageSchema])
 _MEMORY_LIST = TypeAdapter(list[MemoryEntrySchema])
+_UNDO_LIST = TypeAdapter(list[UndoEntrySchema])
 
 
 class DumbDbClient:
@@ -126,6 +129,21 @@ class DumbDbClient:
     async def delete_memory(self, memory_id: int) -> bool:
         return bool(await self._call("DeleteMemory", "i", [memory_id]))
 
+    async def add_undo_entry(self, entry: UndoEntrySchema, max_entries: int) -> list[str]:
+        raw = await self._call("AddUndoEntry", "si", [entry.model_dump_json(), int(max_entries)])
+        return [str(x) for x in json.loads(raw)] if raw else []
+
+    async def list_undo_entries(self, limit: int = 50) -> list[UndoEntrySchema]:
+        raw = await self._call("ListUndoEntries", "i", [int(limit)])
+        return _UNDO_LIST.validate_json(raw)
+
+    async def mark_undo_reverted(self, entry_id: str) -> bool:
+        return bool(await self._call("MarkUndoReverted", "s", [entry_id]))
+
+    async def clear_undo_history(self) -> list[str]:
+        raw = await self._call("ClearUndoHistory", "", [])
+        return [str(x) for x in json.loads(raw)] if raw else []
+
     async def get_snapshot(self, owner: str, name: str) -> BaseModel | None:
         schema = SNAPSHOT_SCHEMAS.get((owner, name))
         if schema is None:
@@ -162,9 +180,7 @@ class DumbDbClient:
         return TopBarLayoutSchema.model_validate_json(raw)
 
     async def save_top_bar_layout(self, layout: TopBarLayoutSchema) -> bool:
-        return bool(
-            await self._call("SaveTopBarLayout", "s", [layout.model_dump_json()])
-        )
+        return bool(await self._call("SaveTopBarLayout", "s", [layout.model_dump_json()]))
 
     async def move_top_bar_item(
         self,
@@ -174,7 +190,7 @@ class DumbDbClient:
     ) -> TopBarLayoutSchema:
         raw = await self._call(
             "MoveTopBarItem",
-            "sis",
+            "ssi",
             [item_id, target_zone, index if index is not None and index >= 0 else -1],
         )
         return TopBarLayoutSchema.model_validate_json(raw)

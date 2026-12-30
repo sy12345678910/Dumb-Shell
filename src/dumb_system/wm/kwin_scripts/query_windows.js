@@ -10,6 +10,7 @@ function project(w) {
         app_id: String(w.resourceClass || w.resourceName || ""),
         title: String(w.caption || ""),
         desktop_id: d || "",
+        desktop_file: String(w.desktopFileName || ""),
         is_focused: !!w.active,
         is_fullscreen: !!w.fullscreen,
         minimized: !!w.minimized,

@@ -116,7 +116,7 @@ def _delete_file_sync(path: str, dry_run: bool) -> dict[str, Any]:
     return _delete_result(p)
 
 
-@system_tool(approval=True)
+@system_tool(approval=True, undoable=True)
 async def delete_file(
     ctx: RunContext[EngineDeps], path: str, dry_run: bool = True
 ) -> dict[str, Any]:

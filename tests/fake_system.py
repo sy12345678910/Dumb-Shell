@@ -1,6 +1,8 @@
 """Stub SystemManager for dumb-system tests (no real hardware, no D-Bus)."""
 
 from shared.system_schemas import (
+    AppEntrySchema,
+    AppsSnapshotSchema,
     AudioStateSchema,
     WifiNetworkSchema,
     WifiScanResult,
@@ -117,6 +119,13 @@ class StubWm:
     async def get_active_window(self):
         return self.active_window
 
+    async def get_window_icon(self, window_id: str):
+        self.calls.append(("get_window_icon", (window_id,)))
+        for window in self.windows:
+            if window.id == window_id:
+                return window.icon or None
+        return None
+
     async def switch_workspace(self, workspace_id: int) -> bool:
         self.calls.append(("switch_workspace", (workspace_id,)))
         return True
@@ -148,6 +157,22 @@ class StubWm:
             callback(event)
 
 
+class StubApps:
+    def __init__(self) -> None:
+        self.snapshot = AppsSnapshotSchema(
+            profile_name="Test User",
+            apps=[AppEntrySchema(desktop_id="firefox.desktop", name="Firefox", icon="/tmp/fx.png")],
+        )
+        self.launch_calls: list[str] = []
+
+    async def get_snapshot(self) -> AppsSnapshotSchema:
+        return self.snapshot
+
+    async def launch(self, desktop_id: str) -> bool:
+        self.launch_calls.append(desktop_id)
+        return True
+
+
 class StubSystemManager:
     """Drop-in replacement for dumb_system.hardware.manager.SystemManager."""
 
@@ -156,6 +181,7 @@ class StubSystemManager:
         self.brightness = StubBrightness()
         self.wifi = StubWifi()
         self.power = StubPower()
+        self.apps = StubApps()
         self.wm = StubWm()
         self.on_audio_change = None
         self.on_brightness_change = None

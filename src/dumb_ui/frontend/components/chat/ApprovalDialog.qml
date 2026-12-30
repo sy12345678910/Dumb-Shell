@@ -49,7 +49,7 @@ Popup {
 
         DumbLabel {
             Layout.fillWidth: true
-            text: qsTr("Підтвердження дії")
+            text: qsTr("Action confirmation")
             color: Theme.textPrimary
             font.pixelSize: Theme.scaledFont(14)
             font.bold: true
@@ -84,7 +84,7 @@ Popup {
             id: inputField
             Layout.fillWidth: true
             visible: coreFacade.approvalRequiresInput
-            placeholderText: qsTr("Введіть значення (наприклад, пароль)...")
+            placeholderText: qsTr("Enter value (e.g. password)...")
             echoMode: TextInput.Password
             onAccepted: root.confirm()
         }
@@ -96,12 +96,12 @@ Popup {
             Item { Layout.fillWidth: true }
 
             DumbButton {
-                text: qsTr("Відхилити")
+                text: qsTr("Decline")
                 onClicked: root.reject()
             }
 
             DumbButton {
-                text: coreFacade.approvalRequiresInput ? qsTr("Надіслати") : qsTr("Підтвердити")
+                text: coreFacade.approvalRequiresInput ? qsTr("Send") : qsTr("Confirm")
                 isPrimary: true
                 onClicked: root.confirm()
             }

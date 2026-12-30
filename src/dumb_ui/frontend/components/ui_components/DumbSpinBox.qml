@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -65,6 +67,7 @@ SpinBox {
             Layout.alignment: Qt.AlignVCenter
 
             Button {
+                id: upButton
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 13
                 padding: 0
@@ -72,14 +75,14 @@ SpinBox {
                 enabled: control.value < control.to
 
                 background: Rectangle {
-                    color: parent.pressed ? Theme.accent : (parent.hovered ? Theme.surfaceHover : "transparent")
+                    color: upButton.pressed ? Theme.accent : (upButton.hovered ? Theme.surfaceHover : "transparent")
                     radius: 3
                 }
 
                 contentItem: Text {
                     text: "▲"
                     font.pixelSize: Theme.scaledFont(8)
-                    color: parent.pressed ? Theme.bg : Theme.textPrimary
+                    color: upButton.pressed ? Theme.bg : Theme.textPrimary
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
@@ -91,6 +94,7 @@ SpinBox {
             }
 
             Button {
+                id: downButton
                 Layout.preferredWidth: 22
                 Layout.preferredHeight: 13
                 padding: 0
@@ -98,14 +102,14 @@ SpinBox {
                 enabled: control.value > control.from
 
                 background: Rectangle {
-                    color: parent.pressed ? Theme.accent : (parent.hovered ? Theme.surfaceHover : "transparent")
+                    color: downButton.pressed ? Theme.accent : (downButton.hovered ? Theme.surfaceHover : "transparent")
                     radius: 3
                 }
 
                 contentItem: Text {
                     text: "▼"
                     font.pixelSize: Theme.scaledFont(8)
-                    color: parent.pressed ? Theme.bg : Theme.textPrimary
+                    color: downButton.pressed ? Theme.bg : Theme.textPrimary
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }

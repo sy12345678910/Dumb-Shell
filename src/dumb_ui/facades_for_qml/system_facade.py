@@ -1,12 +1,18 @@
+import logging
 import os
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QStandardPaths, Signal, Slot
+from PySide6.QtCore import Property, QObject, QStandardPaths, QTimer, Signal, Slot
 
 from dumb_ui.api_client.system_adapter import SystemDBusAdapter
-from shared.system_schemas import AudioStateSchema, WifiStatusSchema
+from shared.system_schemas import (
+    AppsSnapshotSchema,
+    AudioStateSchema,
+    WifiStatusSchema,
+)
 from shared.wm_schemas import WindowSchema, WmEventSchema
 
+logger = logging.getLogger(__name__)
 _POWER_ACTIONS = {"shutdown", "reboot", "suspend", "hibernate", "logout"}
 
 
@@ -25,7 +31,9 @@ class SystemFacade(QObject):
     workspacesChanged = Signal()
     windowsChanged = Signal()
     activeWindowChanged = Signal()
+    appsChanged = Signal()
     wmEventChanged = Signal()
+    windowIconReady = Signal(str, str)
 
     def __init__(
         self,
@@ -40,7 +48,13 @@ class SystemFacade(QObject):
         self._workspaces: list[dict] = []
         self._windows: list[dict] = []
         self._active_window: dict | None = None
+        self._apps: list[dict] = []
+        self._profile_name = ""
         self._wm_event: WmEventSchema | None = None
+        self._wm_refresh_timer = QTimer(self)
+        self._wm_refresh_timer.setSingleShot(True)
+        self._wm_refresh_timer.setInterval(150)
+        self._wm_refresh_timer.timeout.connect(self.refreshWm)
 
         self._adapter.audio_changed.connect(self._on_audio_changed)
         self._adapter.brightness_changed.connect(self._on_brightness_changed)
@@ -49,11 +63,16 @@ class SystemFacade(QObject):
         self._adapter.workspaces_ready.connect(self._on_workspaces_ready)
         self._adapter.windows_ready.connect(self._on_windows_ready)
         self._adapter.active_window_ready.connect(self._on_active_window_ready)
-        self._adapter.error_occurred.connect(lambda _err: None)
+        self._adapter.apps_ready.connect(self._on_apps_ready)
+        self._adapter.window_icon_ready.connect(self.windowIconReady)
+        self._adapter.error_occurred.connect(
+            lambda err: logger.warning("dumb-system D-Bus error: %s", err)
+        )
         self._adapter.refresh()
         self._adapter.get_workspaces()
         self._adapter.get_windows()
         self._adapter.get_active_window()
+        self._adapter.get_apps()
 
     def _on_audio_changed(self, state: AudioStateSchema) -> None:
         self._audio = state
@@ -72,6 +91,7 @@ class SystemFacade(QObject):
     def _on_wm_event_changed(self, event: WmEventSchema) -> None:
         self._wm_event = event
         self.wmEventChanged.emit()
+        self._wm_refresh_timer.start()
 
     def _on_workspaces_ready(self, workspaces: list) -> None:
         self._workspaces = [w.model_dump() for w in workspaces]
@@ -93,6 +113,19 @@ class SystemFacade(QObject):
     def windows(self) -> list:
         return self._windows
 
+    def _on_apps_ready(self, snapshot: AppsSnapshotSchema) -> None:
+        self._profile_name = snapshot.profile_name
+        self._apps = [app.model_dump() for app in snapshot.apps]
+        self.appsChanged.emit()
+
+    @Property(list, notify=appsChanged)
+    def apps(self) -> list:
+        return self._apps
+
+    @Property(str, notify=appsChanged)
+    def profileName(self) -> str:
+        return self._profile_name
+
     @Property("QVariant", notify=activeWindowChanged)
     def activeWindow(self) -> dict | None:
         return self._active_window
@@ -106,6 +139,10 @@ class SystemFacade(QObject):
         self._adapter.get_workspaces()
         self._adapter.get_windows()
         self._adapter.get_active_window()
+
+    @Slot(str)
+    def requestWindowIcon(self, window_id: str) -> None:
+        self._adapter.get_window_icon(window_id)
 
     @Slot(int)
     def switchWorkspace(self, workspace_id: int) -> None:
@@ -177,6 +214,10 @@ class SystemFacade(QObject):
         self._audio.muted = not self._audio.muted
         self.mutedChanged.emit()
 
+    @Slot()
+    def refreshBrightness(self) -> None:
+        self._adapter.get_brightness()
+
     @Slot(int)
     def setBrightness(self, value: int) -> None:
         clamped = max(5, min(100, int(value)))
@@ -225,6 +266,14 @@ class SystemFacade(QObject):
     def powerAction(self, action_name: str) -> None:
         if action_name in _POWER_ACTIONS:
             self._adapter.power_action(action_name)
+
+    @Slot()
+    def refreshApps(self) -> None:
+        self._adapter.get_apps()
+
+    @Slot(str)
+    def launchApp(self, desktop_id: str) -> None:
+        self._adapter.launch_app(desktop_id)
 
     @Slot(str)
     def startTerminalAt(self, target_path: str) -> None:

@@ -9,6 +9,8 @@ from dumb_ui.facades_for_qml.chat_facade import ChatFacade
 from dumb_ui.facades_for_qml.core_facade import CoreFacade
 from dumb_ui.facades_for_qml.settings_facade import SettingsFacade
 from dumb_ui.facades_for_qml.system_facade import SystemFacade
+from dumb_ui.facades_for_qml.topbar_facade import TopBarFacade
+from dumb_ui.facades_for_qml.undo_facade import UndoFacade
 
 I18N_DIR = Path(__file__).parent / "frontend" / "i18n"
 
@@ -50,11 +52,13 @@ class Localization(QObject):
             self._translator.deleteLater()
             self._translator = None
 
-        translator = QTranslator(self._app)
+        # English is the source language, so no translation needed
         short_name = name.split("_", maxsplit=1)[0]
+        if short_name == "en":
+            return
+
+        translator = QTranslator(self._app)
         candidates = [name, short_name]
-        if short_name != "uk":
-            candidates.append("en")
         for candidate in candidates:
             if translator.load(str(I18N_DIR / candidate)):
                 self._app.installTranslator(translator)
@@ -66,8 +70,8 @@ class Localization(QObject):
 def main() -> None:
     app = QGuiApplication(sys.argv)
     engine = QQmlApplicationEngine()
-    set_facades(engine, app)
     localization = Localization(app, engine, parent=app)
+    set_facades(engine, app, localization)
     engine.rootContext().setContextProperty("localization", localization)
     qml_root = Path(__file__).parent / "frontend"
     engine.addImportPath(str(qml_root))
@@ -79,15 +83,23 @@ def main() -> None:
     sys.exit(app.exec())
 
 
-def set_facades(engine: QQmlApplicationEngine, app: QGuiApplication) -> None:
+def set_facades(
+    engine: QQmlApplicationEngine, app: QGuiApplication, localization: Localization
+) -> None:
     sys_facade = SystemFacade(parent=app)
     chat_facade = ChatFacade(parent=app)
     core_facade = CoreFacade(parent=app)
-    settings_facade = SettingsFacade(parent=app, core_facade_getter=lambda: core_facade)
+    settings_facade = SettingsFacade(
+        parent=app, core_facade_getter=lambda: core_facade, localization=localization
+    )
+    topbar_facade = TopBarFacade(parent=app)
+    undo_facade = UndoFacade(parent=app)
     engine.rootContext().setContextProperty("sysFacade", sys_facade)
     engine.rootContext().setContextProperty("chatFacade", chat_facade)
     engine.rootContext().setContextProperty("coreFacade", core_facade)
     engine.rootContext().setContextProperty("settingsFacade", settings_facade)
+    engine.rootContext().setContextProperty("topBarFacade", topbar_facade)
+    engine.rootContext().setContextProperty("undoFacade", undo_facade)
 
 
 if __name__ == "__main__":

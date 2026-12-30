@@ -91,6 +91,15 @@ class SystemInterface(ServiceInterface):
         return await self._manager.start_terminal(cwd)
 
     @method()
+    async def GetApps(self) -> DBusStr:
+        snapshot = await self._manager.apps.get_snapshot()
+        return snapshot.model_dump_json()
+
+    @method()
+    async def LaunchApp(self, desktop_id: DBusStr) -> DBusBool:
+        return await self._manager.apps.launch(desktop_id)
+
+    @method()
     async def GetWorkspaces(self) -> DBusStr:
         workspaces = await self._manager.wm.get_workspaces()
         return json.dumps([w.model_dump() for w in workspaces])
@@ -104,6 +113,11 @@ class SystemInterface(ServiceInterface):
     async def GetActiveWindow(self) -> DBusStr:
         window = await self._manager.wm.get_active_window()
         return window.model_dump_json() if window is not None else ""
+
+    @method()
+    async def GetWindowIcon(self, window_id: DBusStr) -> DBusStr:
+        icon = await self._manager.wm.get_window_icon(window_id)
+        return icon or ""
 
     @method()
     async def SwitchWorkspace(self, workspace_id: DBusInt) -> DBusBool:
@@ -124,6 +138,29 @@ class SystemInterface(ServiceInterface):
     @method()
     async def CloseWindow(self, window_id: DBusStr) -> DBusBool:
         return await self._manager.wm.close_window(window_id)
+
+    @method()
+    async def CaptureSnapshot(self, path: DBusStr, entry_id: DBusStr) -> DBusStr:
+        payload = await asyncio.to_thread(self._manager.undo.capture_file, path, entry_id)
+        return json.dumps(payload, ensure_ascii=False)
+
+    @method()
+    async def RestoreSnapshot(self, restore_payload_json: DBusStr) -> DBusBool:
+        try:
+            payload = json.loads(restore_payload_json)
+        except json.JSONDecodeError:
+            return False
+        if not isinstance(payload, dict):
+            return False
+        return await asyncio.to_thread(self._manager.undo.restore_file, payload)
+
+    @method()
+    async def DeleteSnapshotBlob(self, entry_id: DBusStr) -> DBusBool:
+        try:
+            await asyncio.to_thread(self._manager.undo.delete_blob, entry_id)
+        except ValueError:
+            return False
+        return True
 
     @signal()
     def AudioChanged(self, payload_json: DBusStr) -> DBusStr:

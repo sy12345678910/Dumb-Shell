@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import themes
@@ -22,7 +24,7 @@ Label {
 
     color: {
         if (isAccent) {
-            return isBadge ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.accent
+            return isBadge ? Theme.textOnAccent : Theme.accent
         }
         return isMuted ? Theme.textSecondary : Theme.textPrimary
     }

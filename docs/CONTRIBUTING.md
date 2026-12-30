@@ -60,7 +60,13 @@ uv run dumb-ui
 ## Code quality & verification
 
 CI runs the following on every push and pull request (see
-`.github/workflows/ci.yml`):
+`.github/workflows/ci.yml`). To run the exact same suite locally:
+
+```bash
+make check    # lint + format-check + typecheck + qmllint + pytest
+```
+
+Or run the steps individually:
 
 ```bash
 uv run ruff check src tests          # lint (line length 100)

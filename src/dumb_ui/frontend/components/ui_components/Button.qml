@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import themes
@@ -31,7 +33,7 @@ Button {
         font.pixelSize: Theme.scaledFont(12)
         font.family: Theme.resolvedFontFamily
         font.bold: control.isPrimary
-        color: control.isPrimary ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textPrimary
+        color: control.isPrimary ? Theme.textOnAccent : Theme.textPrimary
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight

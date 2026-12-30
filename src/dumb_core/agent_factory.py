@@ -14,6 +14,7 @@ from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.ollama import OllamaProvider
 
 from dumb_core.long_term_memory import LongTermMemory
+from dumb_core.undo_tracker import UndoTracker
 from shared.dynamic_types import JsonObject
 
 logger = logging.getLogger(__name__)
@@ -78,9 +79,11 @@ class EngineDeps:
         approval_callback: EngineCallback | None = None,
         progress: ProgressReporter | None = None,
         memory: LongTermMemory | None = None,
+        undo: UndoTracker | None = None,
     ) -> None:
         self.session_id = session_id
         self.memory = memory
+        self.undo = undo
         self._approval_callback = approval_callback
         self._progress = progress
 

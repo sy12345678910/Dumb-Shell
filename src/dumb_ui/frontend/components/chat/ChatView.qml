@@ -12,6 +12,7 @@ ColumnLayout {
 
     property string pendingPromptText: ""
     property string pendingPromptModel: ""
+    property var contextMenu: null
     // model name used per session_id for the in-flight prompt
     property var promptModels: ({})
 
@@ -22,7 +23,7 @@ ColumnLayout {
 
         function onSelectedSessionChanged() {
             if (chatFacade.selectedSessionId !== "" && root.pendingPromptText !== "") {
-                var sessionId = chatFacade.selectedSessionId
+                const sessionId = chatFacade.selectedSessionId
                 root.promptModels[sessionId] = root.pendingPromptModel
                 coreFacade.sendPrompt(
                     sessionId,
@@ -69,14 +70,18 @@ ColumnLayout {
         Layout.fillHeight: true
         currentIndex: chatFacade.selectedSessionId === "" ? 0 : 1
 
-        ChatHistoryView {}
-        ActiveChatView {}
+        ChatHistoryView {
+            
+        }
+        ActiveChatView {
+            contextMenu: root.contextMenu
+        }
     }
 
     DumbLabel {
         visible: coreFacade.activityLog !== ""
         Layout.fillWidth: true
-        text: qsTr("Дії агента")
+        text: qsTr("Agent actions")
         color: Theme.textSecondary
         font.pixelSize: Theme.scaledFont(11)
     }
@@ -125,8 +130,10 @@ ColumnLayout {
 
     PromptBox {
         Layout.fillWidth: true
+        contextMenu: root.contextMenu
         isRunning: chatFacade.busy || coreFacade.isRunning
-        onSubmitted: function(message, option1, option2) {
+        
+        onSubmitted: function(message, option1) {
             if (chatFacade.selectedSessionId === "") {
                 root.pendingPromptText = message
                 root.pendingPromptModel = option1
@@ -141,4 +148,5 @@ ColumnLayout {
     }
 
     ApprovalDialog {}
+
 }

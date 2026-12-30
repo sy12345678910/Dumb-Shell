@@ -53,7 +53,7 @@ def test_set_setting_value_noop_cases() -> None:
     assert unknown.execute() is current
     assert unknown.changed is False
 
-    same = SetSettingValueCommand(current, "language", "uk")
+    same = SetSettingValueCommand(current, "language", "en")
     assert same.execute() is current
     assert same.changed is False
 

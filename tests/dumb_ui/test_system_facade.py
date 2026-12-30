@@ -23,6 +23,8 @@ class _FakeAdapter(QObject):
     workspaces_ready = Signal(object)
     windows_ready = Signal(object)
     active_window_ready = Signal(object)
+    apps_ready = Signal(object)
+    window_icon_ready = Signal(str, str)
     error_occurred = Signal(str)
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -40,6 +42,8 @@ class _FakeAdapter(QObject):
         self.get_workspaces_count = 0
         self.get_windows_count = 0
         self.get_active_window_count = 0
+        self.get_apps_count = 0
+        self.launch_app_calls: list[str] = []
         self.switch_calls: list[int] = []
         self.focus_calls: list[str] = []
         self.move_calls: list[tuple[str, int]] = []
@@ -84,6 +88,15 @@ class _FakeAdapter(QObject):
 
     def get_active_window(self) -> None:
         self.get_active_window_count += 1
+
+    def get_apps(self) -> None:
+        self.get_apps_count += 1
+
+    def launch_app(self, desktop_id: str) -> None:
+        self.launch_app_calls.append(desktop_id)
+
+    def get_window_icon(self, window_id: str) -> None:
+        self.window_icon_ready.emit(window_id, "")
 
     def switch_workspace(self, workspace_id: int) -> None:
         self.switch_calls.append(workspace_id)

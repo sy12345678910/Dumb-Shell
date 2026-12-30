@@ -10,6 +10,7 @@ from shared.chat_schemas import ChatMessageSchema, ChatSessionSchema
 from shared.memory_schemas import MemoryEntrySchema
 from shared.settings_schemas import SettingsSchema
 from shared.snapshot_schemas import SNAPSHOT_SCHEMAS
+from shared.top_bar_schema import TopBarLayoutSchema
 
 
 class FakeDbClient:
@@ -21,6 +22,7 @@ class FakeDbClient:
         self.memories: list[MemoryEntrySchema] = []
         self.settings = SettingsSchema()
         self.snapshots: dict[tuple[str, str], BaseModel] = {}
+        self.topbar_layout = TopBarLayoutSchema()
         self._next_message_id = 1
         self._next_memory_id = 1
         self.fail_with: Exception | None = None
@@ -116,6 +118,27 @@ class FakeDbClient:
             raise TypeError(f"Expected {schema.__name__} for '{owner}/{name}'")
         self.snapshots[(owner, name)] = payload
         return True
+
+    async def get_top_bar_layout(self) -> TopBarLayoutSchema:
+        self._maybe_fail()
+        return self.topbar_layout
+
+    async def save_top_bar_layout(self, layout: TopBarLayoutSchema) -> bool:
+        self._maybe_fail()
+        self.topbar_layout = layout
+        return True
+
+    async def move_top_bar_item(
+        self,
+        item_id: str,
+        target_zone: str,
+        index: int | None = None,
+    ) -> TopBarLayoutSchema:
+        self._maybe_fail()
+        self.topbar_layout.move_item(
+            item_id, target_zone, index if index is not None and index >= 0 else None
+        )
+        return self.topbar_layout
 
 
 class SyncRunner(QObject):

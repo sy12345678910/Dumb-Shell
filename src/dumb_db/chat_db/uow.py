@@ -4,6 +4,7 @@ from dumb_db.chat_db.connection import DatabaseConnection
 from dumb_db.chat_db.memory_repo import MemoryRepository
 from dumb_db.chat_db.message_repo import MessageRepository
 from dumb_db.chat_db.session_repo import ChatSessionRepository
+from dumb_db.chat_db.undo_repo import UndoRepository
 
 
 class ChatUnitOfWork:
@@ -12,12 +13,14 @@ class ChatUnitOfWork:
         self.sessions: ChatSessionRepository | None = None
         self.messages: MessageRepository | None = None
         self.memories: MemoryRepository | None = None
+        self.undo: UndoRepository | None = None
 
     async def __aenter__(self) -> "ChatUnitOfWork":
         db = await self.connection.connect()
         self.sessions = ChatSessionRepository(db)
         self.messages = MessageRepository(db)
         self.memories = MemoryRepository(db)
+        self.undo = UndoRepository(db)
         return self
 
     async def __aexit__(

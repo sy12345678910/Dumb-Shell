@@ -6,10 +6,13 @@ import QtQuick.Layouts
 import themes
 import ui_components
 
+
 ColumnLayout {
     id: root
 
     spacing: 6
+
+    property var contextMenu: null
 
     RowLayout {
         Layout.fillWidth: true
@@ -45,6 +48,7 @@ ColumnLayout {
             messageRole: model.messageRole
             content: model.content
             modelName: model.modelName
+            contextMenu: root.contextMenu
         }
 
         onCountChanged: Qt.callLater(function() {

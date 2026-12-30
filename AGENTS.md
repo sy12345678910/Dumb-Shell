@@ -162,6 +162,6 @@ If a daemon is not running, D-Bus calls block until the call timeout — check `
 - Follow SRP: keep modules focused and avoid dumping unrelated classes into one file.
 - Do not leave dead code, commented-out test suites, unused QML components, or backward-compatibility stubs unless explicitly requested.
 - Avoid silently swallowing exceptions (`except Exception: return [] / None`) without logging.
-- Verification commands:
-  - Tests: `uv run pytest`
-  - Linting (line length 100, rules `E, F, I, UP, B, TID`): `uv run ruff check src tests`
+- Verification commands — run the full CI suite locally with a single command:
+  - `make check` — runs `ruff check`, `ruff format --check`, `basedpyright`, `pyside6-qmllint` (QML), and `pytest` (same steps as `.github/workflows/ci.yml`)
+  - Individual steps: `make lint`, `make format` (auto-fix), `make format-check`, `make typecheck`, `make qmllint`, `make test`

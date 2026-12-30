@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import themes
@@ -11,8 +10,9 @@ RowLayout {
     id: root
 
     property alias text: inputField.text
-    property string placeholderText: qsTr("Введіть повідомлення або команду...")
+    property string placeholderText: qsTr("Enter a message or command...")
     property bool isRunning: false
+    property var contextMenu: null
     readonly property bool inputFocused: inputField.activeFocus
 
     signal submitRequested()
@@ -49,6 +49,29 @@ RowLayout {
         onAccepted: {
             if (!root.isRunning && root.canSubmit)
                 root.submitRequested()
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.RightButton
+            onClicked: function(mouse) {
+                const menu = root.contextMenu
+                if (menu) {
+                    const pos = mapToItem(null, mouse.x, mouse.y)
+                    menu.openForInput(
+                        function() {
+                            if (!inputField.selectedText)
+                                inputField.selectAll()
+                            inputField.copy()
+                        },
+                        function() {
+                            inputField.paste()
+                        },
+                        pos.x,
+                        pos.y
+                    )
+                }
+            }
         }
     }
 

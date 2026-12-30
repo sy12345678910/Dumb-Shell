@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -15,9 +16,11 @@ Popup {
     readonly property color frameBorderColor: Theme.border
 
     readonly property var categories: [
-        { id: "interface", name: qsTr("Інтерфейс") },
-        { id: "ai", name: qsTr("ШІ") },
-        { id: "system", name: qsTr("Система") }
+        { id: "interface", name: qsTr("Interface") },
+        { id: "ai", name: qsTr("AI") },
+        { id: "system", name: qsTr("System") },
+        { id: "topbar", name: qsTr("TopBar") },
+        { id: "undo", name: qsTr("Undo") }
     ]
 
     background: Rectangle {
@@ -39,20 +42,23 @@ Popup {
             Repeater {
                 model: popup.categories
                 delegate: Button {
+                    id: categoryButton
+                    required property var modelData
+                    required property int index
                     width: parent.width
                     height: 40
                     text: modelData.name
                     background: Rectangle {
-                        color: sidebar.currentIndex === index ? Theme.surfaceHover : "transparent"
+                        color: sidebar.currentIndex === categoryButton.index ? Theme.surfaceHover : "transparent"
                         radius: 6
                     }
                     contentItem: DumbText {
-                        text: parent.text
+                        text: categoryButton.text
                         color: Theme.textPrimary
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
-                    onClicked: sidebar.currentIndex = index
+                    onClicked: sidebar.currentIndex = categoryButton.index
                 }
             }
         }
@@ -73,11 +79,23 @@ Popup {
             InterfaceTab {}
             AITab {}
             SystemTab {}
+            TopBarTab {}
+            UndoTab {}
         }
     }
 
     QtObject {
         id: sidebar
         property int currentIndex: 0
+    }
+
+    function openTab(tabId) {
+        for (let i = 0; i < popup.categories.length; ++i) {
+            if (popup.categories[i].id === tabId) {
+                sidebar.currentIndex = i
+                break
+            }
+        }
+        popup.open()
     }
 }

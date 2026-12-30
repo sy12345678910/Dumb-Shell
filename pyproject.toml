@@ -95,7 +95,7 @@ reportArgumentType = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "tests"]
 qt_default_raising = false
 asyncio_mode = "auto"
 qt_api = "pyside6"

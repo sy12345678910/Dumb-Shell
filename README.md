@@ -11,7 +11,7 @@ Dumb Shell pairs a native Qt Quick top bar (audio, Wi-Fi, brightness, power) wit
 ## Features
 
 - **Hybrid Desktop Interface:** Native QML controls for everyday hardware toggles (audio, Wi-Fi, brightness, power), clock/calendar, and schema-driven settings alongside a conversational launcher for system queries and automation.
-- **Process-Isolated Design:** UI, AI inference, and storage run as three separate D-Bus services so model latency or crashes never freeze the desktop shell.
+- **Process-Isolated Design:** UI, AI inference, hardware/WM control, and storage run as four separate D-Bus services so model latency or crashes never freeze the desktop shell.
 - **Human-in-the-Loop Execution:** Destructive or privileged actions (`delete_file`, `kill_process`, `restart_service`, `run_shell_command`, `run_sudo_command`) pause and require explicit confirmation in the UI (with masked password input for `sudo`).
 - **Cross-Session Memory:** Persists user facts in SQLite (`memories` table in `chat.db`) with automatic, sanitized context injection and dedicated tools (`remember_fact`, `recall_memories`, `forget_memory`).
 - **Customizable UI:** Real-time token streaming, Markdown rendering, font scaling & family selection, light/dark theme switching, accent color presets, and localization (`uk`, `en`, `de`, `es`).
@@ -51,7 +51,7 @@ ollama pull gemma4:e4b
 
 ### Running
 
-Start all three services with the basic launcher (`src/main.py`):
+Start all four services with the basic launcher (`src/main.py`):
 
 ```bash
 uv run python src/main.py
@@ -63,14 +63,17 @@ Or run each service in a separate terminal tab/window (useful for inspecting log
 # Terminal 1: Database D-Bus service
 uv run dumb-db
 
-# Terminal 2: AI core D-Bus service
+# Terminal 2: Hardware/WM daemon (audio, brightness, Wi-Fi, power, window manager)
+uv run dumb-system
+
+# Terminal 3: AI core D-Bus service
 uv run dumb-core
 
-# Terminal 3: QML desktop shell
+# Terminal 4: QML desktop shell
 uv run dumb-ui
 ```
 
-> **Note:** `src/main.py` spawns all three processes directly without readiness checks or auto-restart supervision yet.
+> **Note:** `src/main.py` spawns all four processes directly without readiness checks or auto-restart supervision yet.
 
 ### Development
 

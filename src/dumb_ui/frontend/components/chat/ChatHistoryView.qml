@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import themes
 import ui_components
 
@@ -25,7 +24,7 @@ Item {
 
             DumbLabel {
                 anchors.centerIn: parent
-                text: qsTr("Історія чатів")
+                text: qsTr("Chat history")
                 color: Theme.textPrimary
                 font.pixelSize: Theme.scaledFont(15)
                 font.bold: true
@@ -33,6 +32,7 @@ Item {
         }
 
         delegate: Item {
+            id: chatDelegate
             required property var model
             width: chatList.width
             height: 88
@@ -41,10 +41,10 @@ Item {
             SessionCard {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(parent.width - 24, 360)
-                sessionId: model.sessionId
-                title: model.title
-                modelName: model.modelName
-                updatedAt: model.updatedAt
+                sessionId: chatDelegate.model.sessionId
+                title: chatDelegate.model.title
+                modelName: chatDelegate.model.modelName
+                updatedAt: chatDelegate.model.updatedAt
                 onOpenRequested: sessionId => chatFacade.selectChat(sessionId)
                 onDeleteRequested: sessionId => chatFacade.deleteChat(sessionId)
             }
@@ -53,7 +53,7 @@ Item {
         DumbLabel {
             anchors.centerIn: parent
             visible: chatFacade.sessionsCount === 0
-            text: qsTr("Чатів ще немає")
+            text: qsTr("No chats yet")
             color: Theme.textSecondary
         }
     }

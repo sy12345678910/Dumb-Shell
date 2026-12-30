@@ -15,6 +15,7 @@ from dumb_core.agent_factory import (
 from dumb_core.engine_validation import build_prompt_response, parse_approval_request
 from dumb_core.long_term_memory import LongTermMemory
 from dumb_core.session_history import SessionHistoryStore
+from dumb_core.undo_tracker import UndoTracker
 from shared.dynamic_types import JsonObject
 from shared.ipc_schemas import (
     ApprovalRequestPayload,
@@ -49,6 +50,7 @@ class DumbCoreEngine:
         config_store: AgentConfigStore | None = None,
         memory: LongTermMemory | None = None,
         chat_exists: Callable[[str], Awaitable[bool]] | None = None,
+        undo_tracker: UndoTracker | None = None,
     ) -> None:
         self._on_progress = on_progress
         self._on_approval = on_approval
@@ -56,6 +58,7 @@ class DumbCoreEngine:
         self._config_store = config_store
         self._memory = memory
         self._chat_exists = chat_exists
+        self._undo = undo_tracker
         self._factory = AgentFactory(model_name, provider)
         self._factory.add_tools(list(tools or ()))
         self._factory.add_tools(load_tools_from_dir(_PLUGINS_DIR))
@@ -165,6 +168,8 @@ class DumbCoreEngine:
                     config.temperature,
                 )
                 self._history.max_messages = config.history_limit
+                if self._undo is not None:
+                    self._undo.max_entries = config.max_undo_entries
                 response = await self._run_agent(request, progress_cb, approval_cb, stream_cb)
                 if response is None:
                     response = PromptResponse(
@@ -219,6 +224,7 @@ class DumbCoreEngine:
             approval_callback=self._approval_handler(approval_cb),
             progress=self._reporter(progress_cb, request.session_id),
             memory=self._memory,
+            undo=self._undo,
         )
         self._run_task = asyncio.current_task()
         try:

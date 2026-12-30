@@ -17,6 +17,7 @@ class AgentRuntimeConfig:
     provider: str
     temperature: float
     history_limit: int
+    max_undo_entries: int = 20
 
 
 class AgentConfigStore:
@@ -36,6 +37,7 @@ class AgentConfigStore:
             provider=DEFAULT_PROVIDER,
             temperature=defaults.temperature,
             history_limit=defaults.history_limit,
+            max_undo_entries=defaults.max_undo_entries,
         )
 
     async def load(self) -> AgentRuntimeConfig:
@@ -49,6 +51,7 @@ class AgentConfigStore:
             provider=DEFAULT_PROVIDER,
             temperature=settings.temperature,
             history_limit=settings.history_limit,
+            max_undo_entries=settings.max_undo_entries,
         )
         return self._cached
 

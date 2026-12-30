@@ -1,7 +1,9 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import ".."
 
 DynamicSettingsTab {
     category: "ai"
-    headerTitle: qsTr("ШІ")
+    headerTitle: qsTr("AI")
 }

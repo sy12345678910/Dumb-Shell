@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -24,6 +26,7 @@ RowLayout {
     }
 
     ToolButton {
+        id: todayButton
         visible: header.showTodayBtn
         implicitWidth: 22
         implicitHeight: 22
@@ -40,11 +43,12 @@ RowLayout {
         }
         background: Rectangle {
             radius: 6
-            color: parent.hovered ? Theme.surfaceHover : "transparent"
+            color: todayButton.hovered ? Theme.surfaceHover : "transparent"
         }
     }
 
     ToolButton {
+        id: prevButton
         implicitWidth: 22
         implicitHeight: 22
         padding: 0
@@ -59,11 +63,12 @@ RowLayout {
         }
         background: Rectangle {
             radius: 6
-            color: parent.hovered ? Theme.surfaceHover : "transparent"
+            color: prevButton.hovered ? Theme.surfaceHover : "transparent"
         }
     }
 
     ToolButton {
+        id: nextButton
         implicitWidth: 22
         implicitHeight: 22
         padding: 0
@@ -78,7 +83,7 @@ RowLayout {
         }
         background: Rectangle {
             radius: 6
-            color: parent.hovered ? Theme.surfaceHover : "transparent"
+            color: nextButton.hovered ? Theme.surfaceHover : "transparent"
         }
     }
 }

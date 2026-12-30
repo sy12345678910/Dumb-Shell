@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import themes
@@ -25,7 +27,7 @@ Switch {
             width: 16
             height: 16
             radius: 8
-            color: control.checked ? (Theme.isDark ? "#0D1117" : "#FFFFFF") : Theme.textSecondary
+            color: control.checked ? Theme.textOnAccent : Theme.textSecondary
 
             Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
         }

@@ -1,5 +1,5 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Controls.impl
 import QtQuick.Layouts
 import themes
@@ -37,7 +37,7 @@ ShellPopup {
         DumbLabel {
             visible: !sysFacade.wifiEnabled
             Layout.fillWidth: true; padding: 12
-            text: qsTr("Wi-Fi вимкнено"); color: Theme.textSecondary; horizontalAlignment: Text.AlignHCenter
+            text: qsTr("Wi-Fi disabled"); color: Theme.textSecondary; horizontalAlignment: Text.AlignHCenter
         }
 
         ListView {
@@ -60,7 +60,7 @@ ShellPopup {
             visible: sysFacade.wifiEnabled && sysFacade.wifiSsid !== ""
             Layout.fillWidth: true
             implicitHeight: 30
-            text: qsTr("Відключити (%1)").arg(sysFacade.wifiSsid)
+            text: qsTr("Disconnect (%1)").arg(sysFacade.wifiSsid)
             onClicked: sysFacade.disconnect_from_wifi(sysFacade.wifiSsid)
         }
     }

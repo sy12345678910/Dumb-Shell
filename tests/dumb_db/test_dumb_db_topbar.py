@@ -22,7 +22,7 @@ def test_repository_save_load_delete(tmp_path):
     assert repo.load() is None
     repo.save(payload)
     assert repo.load() == payload
-    assert (tmp_path / "TopBar.json").is_file()
+    assert (tmp_path / "dumb_shell" / "TopBar.json").is_file()
     assert repo.delete() is True
     assert repo.load() is None
     assert repo.delete() is False
@@ -41,7 +41,9 @@ async def test_facade_save_get_layout(tmp_path):
 @pytest.mark.asyncio
 async def test_facade_returns_none_for_corrupt_file(tmp_path):
     storage = TopBarStorageFacade(tmp_path)
-    (tmp_path / "TopBar.json").write_text("{broken", encoding="utf-8")
+    corrupt = tmp_path / "dumb_shell" / "TopBar.json"
+    corrupt.parent.mkdir(parents=True)
+    corrupt.write_text("{broken", encoding="utf-8")
 
     assert await storage.get_layout() is None
 
@@ -52,6 +54,7 @@ async def test_facade_load_layout_returns_defaults(tmp_path):
 
     layout = await storage.load_layout()
     assert layout == TopBarLayoutSchema()
+    assert (tmp_path / "dumb_shell" / "TopBar.json").is_file()
 
 
 @pytest.mark.asyncio
@@ -59,7 +62,17 @@ async def test_facade_move_item(tmp_path):
     storage = TopBarStorageFacade(tmp_path)
 
     layout = await storage.move_item("clock", "right", 0)
-    assert layout.right == ["clock", "audio", "wifi", "battery", "ai_launcher"]
+    assert layout.right == [
+        "clock",
+        "audio",
+        "wifi",
+        "brightness",
+        "terminal",
+        "apps",
+        "theme",
+        "settings",
+        "power",
+    ]
     assert "clock" not in layout.center
     assert await storage.get_layout() == layout
 
@@ -88,9 +101,7 @@ async def test_dbus_topbar_roundtrip(tmp_path):
 
     layout = TopBarLayoutSchema(left=["active_window"])
     assert await save_layout(interface, layout.model_dump_json()) is True
-    assert json.loads(await get_layout(interface)) == json.loads(
-        layout.model_dump_json()
-    )
+    assert json.loads(await get_layout(interface)) == json.loads(layout.model_dump_json())
 
     assert await save_layout(interface, "not-json") is False
 

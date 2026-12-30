@@ -1,114 +1,87 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
-import themes
-import "calendar"
 import "settings"
 
-Row {
+Item {
     id: root
-    spacing: 6
 
-    DateTimeWidget {
-        id: dateTime
-        onClicked: calendarPopup.visible ? calendarPopup.close() : calendarPopup.open()
+    readonly property var componentsMap: ({
+        "workspaces": "WorkspacesComponent.qml",
+        "active_window": "ActiveWindowComponent.qml",
+        "clock": "DateTimeWidget.qml",
+        "audio": "AudioComponent.qml",
+        "wifi": "WifiComponent.qml",
+        "brightness": "BrightnessComponent.qml",
+        "terminal": "TerminalComponent.qml",
+        "theme": "ThemeComponent.qml",
+        "apps": "AppPanelComponent.qml",
+        "settings": "SettingsComponent.qml",
+        "power": "PowerComponent.qml"
+    })
 
-        CalendarPopup {
-            id: calendarPopup
-            y: dateTime.height + 6
-            x: dateTime.width - width
+    property var contextMenu: null
+
+    implicitHeight: bar.height
+
+    Item {
+        id: bar
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: 32
+
+        TopBarZone {
+            id: leftZone
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            zoneName: "left"
+            componentMap: root.componentsMap
+            items: topBarFacade.left
+        }
+
+        TopBarZone {
+            id: centerZone
+            anchors.verticalCenter: parent.verticalCenter
+            x: {
+                const gap = 8
+                const centered = (bar.width - implicitWidth) / 2
+                const minX = leftZone.x + leftZone.width + gap
+                const maxX = rightZone.x - implicitWidth - gap
+                return Math.max(minX, Math.min(centered, maxX))
+            }
+            zoneName: "center"
+            componentMap: root.componentsMap
+            items: topBarFacade.center
+        }
+
+        TopBarZone {
+            id: rightZone
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            zoneName: "right"
+            componentMap: root.componentsMap
+            items: topBarFacade.right
         }
     }
 
-    TopBarButton {
-        iconPath: Theme.icon("terminal")
-        onClicked: sysFacade.startTerminalAt(sysFacade.homePath)
+    SettingsPopup {
+        id: topBarSettingsPopup
+        y: bar.height + 6
+        x: Math.max(0, root.width - width)
     }
 
-    TopBarButton {
-        iconPath: Theme.icon(Theme.isDark ? "dark_mode" : "light_mode")
-        iconRotation: Theme.isDark ? 0 : 180
-        onClicked: {
-            var isDark = !Theme.isDark
-            Theme.isDark = isDark
-            settingsFacade.setIsDark(isDark)
-            settingsFacade.autoSave()
-        }
-    }
-
-    TopBarButton {
-        id: settingsBtn 
-        iconPath: Theme.icon("settings")
-        onClicked: settingsPopup.visible ? settingsPopup.close() : settingsPopup.open()
-        
-        SettingsPopup {
-            id: settingsPopup
-            y: settingsBtn.height + 6
-            x: settingsBtn.width - width
-        }
-    }
-
-
-    TopBarButton {
-        id: brightnessBtn
-        iconPath: Theme.icon("brightness")
-        labelText: sysFacade.brightness + "%"
-        onClicked: brightnessPopup.open()
-
-        SystemSlider {
-            id: brightnessPopup
-            y: brightnessBtn.height + 6
-            x: brightnessBtn.width - width
-            title: qsTr("Яскравість")
-            iconPath: Theme.icon("brightness")
-            from: 5
-            to: 100
-            value: sysFacade.brightness
-            onValueEdited: function(newValue) {
-                sysFacade.setBrightness(Math.round(newValue))
+    MouseArea {
+        anchors.fill: parent
+        z: -1
+        acceptedButtons: Qt.RightButton
+        onClicked: function(mouse) {
+            if (root.contextMenu) {
+                const pos = mapToItem(null, mouse.x, mouse.y)
+                root.contextMenu.openForTopBar(function() {
+                    topBarSettingsPopup.openTab("topbar")
+                }, pos.x, pos.y)
             }
         }
     }
-
-    TopBarButton {
-        id: volumeBtn
-        iconPath: Theme.icon(
-            (sysFacade.muted || sysFacade.volume === 0)
-                ? "volume_off"
-                : (sysFacade.volume < 50 ? "volume_low" : "volume_hight")
-        )
-        labelText: sysFacade.volume + "%"
-        onClicked: volumePopup.open()
-
-        VolumeSlider {
-            id: volumePopup
-            y: volumeBtn.height + 6
-            x: volumeBtn.width - width
-        }
-    }
-
-    TopBarButton {
-        id: wifiBtn
-        iconPath: Theme.icon("wifi")
-        labelText: sysFacade.wifiEnabled ? "Wi-Fi" : qsTr("Wi-Fi вимк.")
-        onClicked: wifiPopup.open()
-
-        WifiPopup {
-            id: wifiPopup
-            y: wifiBtn.height + 6
-            x: wifiBtn.width - width
-        }
-    }
-
-    TopBarButton {
-        id: powerBtn
-        iconPath: Theme.icon("power")
-        onClicked: powerPopup.open()
-
-        PowerPopup {
-            id: powerPopup
-            y: powerBtn.height + 6
-            x: powerBtn.width - width
-        }
-    }
-
-
 }
