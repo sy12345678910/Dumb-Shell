@@ -13,20 +13,20 @@ ColumnLayout {
 
     spacing: 14
 
-    function applySideEffects(key, val) {
-        if (key === "is_dark") {
-            Theme.isDark = val
-            Theme.applyAccentPreset(settingsFacade.accentPresets[settingsFacade.accentPreset])
-        } else if (key === "accent_preset") {
-            Theme.applyAccentPreset(settingsFacade.accentPresets[val])
-        } else if (key === "font_scale") {
-            Theme.fontScale = val
-        } else if (key === "font_family") {
-            Theme.fontFamily = val
-        } else if (key === "language") {
-            localization.setLocale(val)
-        }
-    }
+    // function applySideEffects(key, val) {
+    //     if (key === "is_dark") {
+    //         Theme.isDark = val
+    //         Theme.applyAccentPreset(settingsFacade.accentPresets[settingsFacade.accentPreset])
+    //     } else if (key === "accent_preset") {
+    //         Theme.applyAccentPreset(settingsFacade.accentPresets[val])
+    //     } else if (key === "font_scale") {
+    //         Theme.fontScale = val
+    //     } else if (key === "font_family") {
+    //         Theme.fontFamily = val
+    //     } else if (key === "language") {
+    //         localization.setLocale(val)
+    //     }
+    // }
 
     DumbText {
         text: root.headerTitle

@@ -21,8 +21,6 @@ Popup {
 
     readonly property real anchorGap: 6
 
-    // Opens below `anchor` (an Item that shares a parent with this popup).
-    // Right-aligned to the anchor; flips to left-aligned when the right side has no room.
     function openBelow(anchor) {
         const overlay = Overlay.overlay
         const origin = anchor.mapToItem(overlay, 0, 0)
@@ -35,7 +33,6 @@ Popup {
         open()
     }
 
-    // Opens at a window point (e.g. a click). Flips to the left of the point when there is no room on the right.
     function openAt(windowX, windowY) {
         const overlay = Overlay.overlay
         const preferredX = windowX + width <= overlay.width ? windowX : windowX - width
