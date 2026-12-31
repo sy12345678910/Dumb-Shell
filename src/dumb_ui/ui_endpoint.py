@@ -1,7 +1,17 @@
+import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Property, QLocale, QObject, QTranslator, QUrl, Signal, Slot
+from PySide6.QtCore import (
+    Property,
+    QLibraryInfo,
+    QLocale,
+    QObject,
+    QTranslator,
+    QUrl,
+    Signal,
+    Slot,
+)
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQml import QQmlApplicationEngine
 
@@ -13,6 +23,29 @@ from dumb_ui.facades_for_qml.topbar_facade import TopBarFacade
 from dumb_ui.facades_for_qml.undo_facade import UndoFacade
 
 I18N_DIR = Path(__file__).parent / "frontend" / "i18n"
+
+
+def _layer_shell_available() -> bool:
+    """Return True if the Qt Wayland `layer-shell` integration plugin exists."""
+    plugin_roots = [
+        Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)),
+        Path("/usr/lib/qt6/plugins"),
+        Path("/usr/lib64/qt6/plugins"),
+    ]
+    return any(
+        any((root / "wayland-shell-integration").glob("*layer-shell*.so"))
+        for root in plugin_roots
+        if (root / "wayland-shell-integration").is_dir()
+    )
+
+
+def _configure_shell_env() -> bool:
+    """Enable `wlr-layer-shell` in shell mode when the plugin is available."""
+    shell_mode = os.environ.get("DUMB_SHELL_MODE") == "1"
+    if shell_mode and os.environ.get("XDG_SESSION_TYPE") == "wayland" and _layer_shell_available():
+        os.environ.setdefault("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell")
+        return True
+    return shell_mode
 
 
 class Localization(QObject):
@@ -68,11 +101,13 @@ class Localization(QObject):
 
 
 def main() -> None:
+    shell_mode = _configure_shell_env()
     app = QGuiApplication(sys.argv)
     engine = QQmlApplicationEngine()
     localization = Localization(app, engine, parent=app)
     set_facades(engine, app, localization)
     engine.rootContext().setContextProperty("localization", localization)
+    engine.rootContext().setContextProperty("shellMode", shell_mode)
     qml_root = Path(__file__).parent / "frontend"
     engine.addImportPath(str(qml_root))
     engine.addImportPath(str(qml_root / "components"))

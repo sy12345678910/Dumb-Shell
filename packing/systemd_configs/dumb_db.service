@@ -1,5 +1,5 @@
 [Unit]
-Description=Dumb Shell Persistence Daemon (D-Bus)
+Description=Dumb Shell Storage & Settings Daemon (D-Bus)
 PartOf=graphical-session.target
 
 [Service]

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="${XDG_BIN_HOME:-$HOME/.local/bin}:$PATH"
+export XDG_SESSION_TYPE=wayland
+export DUMB_SHELL_MODE=1
+
+COMPOSITOR=""
+for candidate in Hyprland sway niri kwin_wayland; do
+    if command -v "$candidate" >/dev/null 2>&1; then
+        COMPOSITOR="$candidate"
+        break
+    fi
+done
+
+if [[ -z "$COMPOSITOR" ]]; then
+    echo "dumb-shell-session: не знайдено підтримуваного Wayland-композитора." >&2
+    exit 1
+fi
+
+case "$COMPOSITOR" in
+    Hyprland) export XDG_CURRENT_DESKTOP=Hyprland ;;
+    sway) export XDG_CURRENT_DESKTOP=sway ;;
+    niri) export XDG_CURRENT_DESKTOP=niri ;;
+    kwin_wayland) export XDG_CURRENT_DESKTOP=KDE ;;
+esac
+
+if [[ "$COMPOSITOR" == "kwin_wayland" ]]; then
+    systemctl --user import-environment PATH XDG_SESSION_TYPE XDG_CURRENT_DESKTOP DUMB_SHELL_MODE || true
+    systemctl --user start dumb_db.service dumb_system.service dumb_core.service || true
+    exec kwin_wayland --exit-with-session "dumb-ui"
+fi
+
+(
+    WAYLAND_SOCK=""
+    for _ in $(seq 1 50); do
+        for sock in "${XDG_RUNTIME_DIR}"/wayland-[0-9]*; do
+            if [[ -S "$sock" ]]; then
+                WAYLAND_SOCK="$sock"
+                break 2
+            fi
+        done
+        sleep 0.2
+    done
+
+    if [[ -n "$WAYLAND_SOCK" ]]; then
+        export WAYLAND_DISPLAY="$(basename "$WAYLAND_SOCK")"
+    fi
+
+    systemctl --user import-environment \
+        PATH XDG_SESSION_TYPE WAYLAND_DISPLAY XDG_CURRENT_DESKTOP \
+        HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK NIRI_SOCKET DUMB_SHELL_MODE || true
+    systemctl --user start dumb_db.service dumb_system.service dumb_core.service dumb_ui.service || true
+) &
+
+cleanup() {
+    systemctl --user stop dumb_ui.service 2>/dev/null || true
+}
+trap cleanup EXIT
+
+"$COMPOSITOR"

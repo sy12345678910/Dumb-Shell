@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Dumb Shell
+Comment=AI-driven Wayland shell powered by QML and Pydantic AI
+Exec=@SESSION_WRAPPER@
+Type=Application
+DesktopNames=DumbShell

@@ -8,6 +8,7 @@ import topbar
 import chat
 import "components" as Components
 
+
 Window {
     id: mainWindow
     width: 1024
@@ -15,6 +16,12 @@ Window {
     visible: true
     color: Theme.bg
     title: "Dumb Shell"
+    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnBottomHint
+
+    onClosing: function(close) {
+        if (shellMode)
+            close.accepted = false
+    }
 
     Components.ContextMenu {
         id: globalContextMenu
