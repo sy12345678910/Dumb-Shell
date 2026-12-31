@@ -3,21 +3,21 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import themes
+import topbar
 
-Popup {
+ShellPopup {
     id: popup
-    width: 224 
+    width: 224
     padding: 10
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-
-    readonly property date today: new Date()
+    property date today: new Date()
     property int displayMonth: today.getMonth()
     property int displayYear: today.getFullYear()
+    readonly property var calendarLocale: Qt.locale(localization.locale)
 
     onOpened: {
-        var now = new Date()
-        displayMonth = now.getMonth()
-        displayYear = now.getFullYear()
+        today = new Date()
+        displayMonth = today.getMonth()
+        displayYear = today.getFullYear()
     }
 
     function changeMonth(delta) {
@@ -47,7 +47,7 @@ Popup {
             Layout.fillWidth: true
             showTodayBtn: popup.displayMonth !== popup.today.getMonth() || popup.displayYear !== popup.today.getFullYear()
             titleText: {
-                var str = Qt.locale("uk_UA").monthName(popup.displayMonth, Locale.LongFormat) + " " + popup.displayYear
+                var str = popup.calendarLocale.monthName(popup.displayMonth, Locale.LongFormat) + " " + popup.displayYear
                 return str.charAt(0).toUpperCase() + str.slice(1)
             }
 
@@ -80,7 +80,7 @@ Popup {
             id: grid
             month: popup.displayMonth
             year: popup.displayYear
-            locale: Qt.locale("uk_UA")
+            locale: popup.calendarLocale
             Layout.fillWidth: true
             spacing: 2
 

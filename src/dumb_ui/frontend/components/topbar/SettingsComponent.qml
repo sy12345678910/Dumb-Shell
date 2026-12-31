@@ -7,11 +7,9 @@ import "settings"
 TopBarButton {
     id: settingsBtn
     iconPath: Theme.icon("settings")
-    onClicked: settingsPopup.visible ? settingsPopup.close() : settingsPopup.open()
+    onClicked: settingsPopup.visible ? settingsPopup.close() : settingsPopup.openBelow(settingsBtn)
 
     SettingsPopup {
         id: settingsPopup
-        y: settingsBtn.height + 6
-        x: settingsBtn.width - width
     }
 }

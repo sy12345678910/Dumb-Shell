@@ -94,6 +94,8 @@ def test_settings_facade_schema_memento_and_persistence(tmp_path) -> None:
         "temperature",
         "history_limit",
         "max_undo_entries",
+        "api_provider",
+        "api_key",
     ]
     assert all(isinstance(v, list) and len(v) == 4 for v in facade.accentPresets.values())
 

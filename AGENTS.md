@@ -140,7 +140,7 @@ src/
 - **Styling:** Never hardcode hex colors outside `Theme.qml`. Use `Theme` tokens (`Theme.bg`, `Theme.surface`, `Theme.surfaceHover`, `Theme.border`, `Theme.textPrimary`, `Theme.textSecondary`, `Theme.accent`, `Theme.accentHover`, `Theme.icon(...)`). Do not reference icons missing from `src/dumb_ui/frontend/icons/`.
 - **Localization:** Wrap user-visible strings in `qsTr(...)` / `qsTranslate(...)` and keep `src/dumb_ui/frontend/i18n/{en,de,es}.ts` (and compiled `.qm`) in sync. Avoid hardcoded UI strings in Python models/presenters.
 - **Active Settings UI:** `components/topbar/settings/SettingsPopup.qml` (instantiated from `TopBar.qml` via the `settings` qmldir module) + `DynamicSettingsTab.qml` + `tabs/{InterfaceTab,AITab,SystemTab}.qml` + `controls/` — all driven by `SettingsSchema` through `settingsFacade.getSchemaFields(category)`; every control calls `setValue` + `autoSave`. The legacy popup (`topbar/SettingsPopup.qml`, `LeftBar`, `SettingPage`, `GeneralTab`, `AppearanceTab`) has been removed — do not reintroduce hardcoded settings UI.
-- **Avoid Duplicate Side Effects:** Keep `Theme` / `localization` sync bindings in one place (`main.qml` listening to `settingsFacade`), rather than duplicating imperative updates across individual tabs.
+- **Avoid Duplicate Side Effects:** Keep `Theme` / `localization` sync bindings in one place (`src/dumb_ui/frontend/SettingsSync.qml`, listening to `settingsFacade`; instantiated once by each root window, `main.qml` and `ShellMain.qml`), rather than duplicating imperative updates across individual tabs or roots.
 
 ## 7. Running Locally
 

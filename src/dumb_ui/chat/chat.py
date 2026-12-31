@@ -15,6 +15,7 @@ class ChatService(QObject):
     selectedSessionChanged = Signal()
     busyChanged = Signal()
     errorChanged = Signal()
+    chatCreateFailed = Signal()
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -112,7 +113,10 @@ class ChatService(QObject):
             self.messagesChanged.emit()
             self.sessionsChanged.emit()
 
-        self._runner.submit(operation, on_success)
+        def on_error(_error: str) -> None:
+            self.chatCreateFailed.emit()
+
+        self._runner.submit(operation, on_success, on_error)
 
     def send_message(self, text: str) -> None:
         content = text.strip()

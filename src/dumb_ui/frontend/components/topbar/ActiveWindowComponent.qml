@@ -55,14 +55,12 @@ Item {
 
     WindowsPopup {
         id: windowsPopup
-        y: root.height + 6
-        x: 0
         workspaceId: root.currentWorkspaceId
     }
 
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
-        onClicked: windowsPopup.open()
+        onClicked: windowsPopup.openBelow(root)
     }
 }

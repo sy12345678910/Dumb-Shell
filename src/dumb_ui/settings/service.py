@@ -12,6 +12,7 @@ class SettingsService(QObject):
     """Manages settings state, Memento persistence, and command execution."""
 
     settingsChanged = Signal()
+    settingsSaved = Signal()
     dirtyChanged = Signal()
     fontScaleChanged = Signal()
     fontFamilyChanged = Signal()
@@ -85,6 +86,7 @@ class SettingsService(QObject):
                 self._memento = None
                 self._dirty = False
                 self.dirtyChanged.emit()
+                self.settingsSaved.emit()
 
         self._runner.submit(lambda client: client.save_settings(self._settings), on_success)
 

@@ -165,6 +165,7 @@ class SyncRunner(QObject):
         self,
         operation: Any,
         on_success: Any,
+        on_error: Any = None,
     ) -> None:
         self._busy = True
         self.busyChanged.emit()
@@ -173,6 +174,8 @@ class SyncRunner(QObject):
         except Exception as exc:
             self._error = str(exc)
             self.errorChanged.emit()
+            if on_error is not None:
+                on_error(self._error)
         else:
             self._error = ""
             on_success(result)

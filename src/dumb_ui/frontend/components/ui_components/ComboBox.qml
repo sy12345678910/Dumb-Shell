@@ -75,8 +75,9 @@ ComboBox {
     popup: Popup {
         y: control.height + 4
         width: control.width
-        implicitHeight: contentItem.implicitHeight + 8
+        implicitHeight: Math.min(contentItem.implicitHeight + topPadding + bottomPadding, 200)
         padding: 4
+    
 
         background: Rectangle {
             color: Theme.surface

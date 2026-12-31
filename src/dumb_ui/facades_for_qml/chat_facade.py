@@ -9,6 +9,7 @@ class ChatFacade(QObject):
     selectedSessionChanged = Signal()
     busyChanged = Signal()
     errorChanged = Signal()
+    chatCreateFailed = Signal()
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -18,6 +19,7 @@ class ChatFacade(QObject):
         self._chat.selectedSessionChanged.connect(self.selectedSessionChanged)
         self._chat.busyChanged.connect(self.busyChanged)
         self._chat.errorChanged.connect(self.errorChanged)
+        self._chat.chatCreateFailed.connect(self.chatCreateFailed)
 
     @Property(QObject, notify=sessionsChanged)
     def sessionsModel(self) -> QObject:

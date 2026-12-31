@@ -14,6 +14,7 @@ from dumb_core.agent_factory import (
 )
 from dumb_core.engine_validation import build_prompt_response, parse_approval_request
 from dumb_core.long_term_memory import LongTermMemory
+from dumb_core.providers import split_model_ref
 from dumb_core.session_history import SessionHistoryStore
 from dumb_core.undo_tracker import UndoTracker
 from shared.dynamic_types import JsonObject
@@ -74,9 +75,10 @@ class DumbCoreEngine:
         model_name: str | None = None,
         provider: str | None = None,
         temperature: float | None = None,
+        api_key: str | None = None,
     ) -> None:
         async with self._init_lock:
-            self._factory.ensure_agent(model_name, provider, temperature)
+            self._factory.ensure_agent(model_name, provider, temperature, api_key)
             self.resume()
 
     async def _load_config(self) -> AgentRuntimeConfig:
@@ -90,8 +92,9 @@ class DumbCoreEngine:
         return await self._config_store.load()
 
     async def list_models(self) -> list[str]:
-        """Return model names available on the configured provider."""
-        return await self._factory.list_models()
+        """Return local Ollama models plus live models for the configured API key."""
+        config = await self._load_config()
+        return await self._factory.list_models(config.api_provider, config.api_key)
 
     async def _emit(
         self,
@@ -162,10 +165,16 @@ class DumbCoreEngine:
             try:
                 config = await self._load_config()
                 await self._drop_history_if_chat_deleted(request.session_id)
+                raw_model = request.model_name or config.model_name
+                resolved_provider, resolved_model = split_model_ref(
+                    raw_model, request.provider or config.provider
+                )
+                key = config.api_key if resolved_provider == config.api_provider else ""
                 await self.initialize(
-                    request.model_name or config.model_name,
-                    request.provider or config.provider,
+                    resolved_model,
+                    resolved_provider,
                     config.temperature,
+                    key,
                 )
                 self._history.max_messages = config.history_limit
                 if self._undo is not None:

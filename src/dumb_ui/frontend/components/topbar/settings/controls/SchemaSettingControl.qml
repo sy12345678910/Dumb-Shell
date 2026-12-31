@@ -22,6 +22,7 @@ Loader {
         if (controlType === "spinbox") return spinboxComp
         if (controlType === "combo") return comboComp
         if (controlType === "model_combo") return modelComboComp
+        if (controlType === "password") return passwordComp
         return textComp
     }
 
@@ -63,8 +64,13 @@ Loader {
             Layout.preferredWidth: 220
             onMoved: {
                 settingsFacade.setValue(root.fieldKey, value)
-                settingsFacade.autoSave()
+                saveDebounce.restart()
                 root.valueCommitted(root.fieldKey, value)
+            }
+            Timer {
+                id: saveDebounce
+                interval: 350
+                onTriggered: settingsFacade.autoSave()
             }
             Connections {
                 target: settingsFacade
@@ -108,6 +114,29 @@ Loader {
             fieldKey: root.fieldKey
             isModelPicker: true
             onValueCommitted: function(val) { root.valueCommitted(root.fieldKey, val) }
+        }
+    }
+
+    Component {
+        id: passwordComp
+        DumbTextField {
+            id: secretField
+            text: String(settingsFacade.getValue(root.fieldKey) || "")
+            echoMode: TextInput.Password
+            placeholderText: qsTr("Enter API key...")
+            Layout.preferredWidth: 220
+            onEditingFinished: {
+                settingsFacade.setValue(root.fieldKey, text)
+                settingsFacade.autoSave()
+                root.valueCommitted(root.fieldKey, text)
+            }
+            Connections {
+                target: settingsFacade
+                function onSettingsChanged() {
+                    if (!secretField.activeFocus)
+                        secretField.text = String(settingsFacade.getValue(root.fieldKey) || "")
+                }
+            }
         }
     }
 

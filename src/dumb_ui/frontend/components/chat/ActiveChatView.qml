@@ -41,6 +41,7 @@ ColumnLayout {
         flickDeceleration: 10000
         maximumFlickVelocity: 5000
         model: chatFacade.messagesModel
+        reuseItems: true
 
         delegate: MessageBubble {
             required property var model
@@ -51,6 +52,12 @@ ColumnLayout {
             contextMenu: root.contextMenu
         }
 
+        // Tracked on user/programmatic scrolls: by the time new stream content
+        // grows contentHeight, atYEnd is already false, so it cannot be read then.
+        property bool followTail: true
+
+        onContentYChanged: followTail = atYEnd
+
         onCountChanged: Qt.callLater(function() {
             messagesView.positionViewAtEnd()
         })
@@ -58,6 +65,8 @@ ColumnLayout {
         Connections {
             target: chatFacade.messagesModel
             function onDataChanged() {
+                if (!messagesView.followTail)
+                    return
                 Qt.callLater(function() {
                     messagesView.positionViewAtEnd()
                 })

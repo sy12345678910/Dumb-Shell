@@ -126,3 +126,17 @@ def test_chat_service_refresh_sessions_and_errors(monkeypatch) -> None:
 
     service.create_chat("   ")  # whitespace-only -> no-op
     assert service.sessions_count == 2
+
+
+def test_create_chat_failure_emits_chat_create_failed(monkeypatch) -> None:
+    client = FakeDbClient()
+    service = _make_service(monkeypatch, client)
+    failures: list[bool] = []
+    service.chatCreateFailed.connect(lambda: failures.append(True))
+
+    client.fail_with = RuntimeError("db offline")
+    service.create_chat("Привіт")
+
+    assert failures == [True]
+    assert service.selected_session_id == ""
+    assert "db offline" in service.error_text

@@ -6,11 +6,9 @@ import themes
 TopBarButton {
     id: powerBtn
     iconPath: Theme.icon("power")
-    onClicked: powerPopup.open()
+    onClicked: powerPopup.openBelow(powerBtn)
 
     PowerPopup {
         id: powerPopup
-        y: powerBtn.height + 6
-        x: powerBtn.width - width
     }
 }

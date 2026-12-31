@@ -10,13 +10,11 @@ TopBarButton {
     onClicked: {
         if (!brightnessPopup.visible)
             sysFacade.refreshBrightness()
-        brightnessPopup.open()
+        brightnessPopup.openBelow(brightnessBtn)
     }
 
     SystemSlider {
         id: brightnessPopup
-        y: brightnessBtn.height + 6
-        x: brightnessBtn.width - width
         title: qsTr("Brightness")
         iconPath: Theme.icon("brightness")
         from: 5

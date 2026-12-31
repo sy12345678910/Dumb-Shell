@@ -48,7 +48,7 @@ Item {
                 Layout.fillWidth: true
                 radius: 10
                 color: root.messageRole === "user" ? Theme.accent : Theme.surfaceHover
-                height: Math.min(320, Math.max(48, messageText.implicitHeight + 24))
+                implicitHeight: Math.min(320, Math.max(48, messageText.implicitHeight + 24))
                 clip: true
 
                 ScrollView {

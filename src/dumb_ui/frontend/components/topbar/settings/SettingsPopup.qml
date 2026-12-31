@@ -4,14 +4,14 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import themes
 import ui_components
+import topbar
 import "tabs"
 
-Popup {
+ShellPopup {
     id: popup
     width: 640
     height: 500
     padding: 1
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
     readonly property color frameBorderColor: Theme.border
 
@@ -89,13 +89,16 @@ Popup {
         property int currentIndex: 0
     }
 
-    function openTab(tabId) {
+    function openTab(tabId, anchor) {
         for (let i = 0; i < popup.categories.length; ++i) {
             if (popup.categories[i].id === tabId) {
                 sidebar.currentIndex = i
                 break
             }
         }
-        popup.open()
+        if (anchor)
+            popup.openBelow(anchor)
+        else
+            popup.open()
     }
 }

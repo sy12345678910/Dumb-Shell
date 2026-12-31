@@ -11,11 +11,9 @@ TopBarButton {
             : (sysFacade.volume < 50 ? "volume_low" : "volume_hight")
     )
     labelText: sysFacade.volume + "%"
-    onClicked: volumePopup.open()
+    onClicked: volumePopup.openBelow(volumeBtn)
 
     VolumeSlider {
         id: volumePopup
-        y: volumeBtn.height + 6
-        x: volumeBtn.width - width
     }
 }

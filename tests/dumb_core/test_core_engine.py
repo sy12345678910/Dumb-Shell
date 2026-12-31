@@ -177,8 +177,8 @@ async def test_dumb_core_engine_handles_exception(fake_agent) -> None:
 
     original_initialize = adapter.initialize
 
-    async def failing_initialize(model_name=None, provider=None, temperature=None):
-        await original_initialize(model_name, provider, temperature)
+    async def failing_initialize(model_name=None, provider=None, temperature=None, api_key=None):
+        await original_initialize(model_name, provider, temperature, api_key)
         assert adapter._factory.agent is not None
         adapter._factory.agent.run_error = RuntimeError("Model offline")
 

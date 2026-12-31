@@ -67,8 +67,6 @@ Item {
 
     SettingsPopup {
         id: topBarSettingsPopup
-        y: bar.height + 6
-        x: Math.max(0, root.width - width)
     }
 
     MouseArea {
@@ -79,7 +77,7 @@ Item {
             if (root.contextMenu) {
                 const pos = mapToItem(null, mouse.x, mouse.y)
                 root.contextMenu.openForTopBar(function() {
-                    topBarSettingsPopup.openTab("topbar")
+                    topBarSettingsPopup.openTab("topbar", bar)
                 }, pos.x, pos.y)
             }
         }

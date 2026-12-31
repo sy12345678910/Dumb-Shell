@@ -100,6 +100,28 @@ class SettingsSchema(BaseModel):
         description="Maximum number of agent action snapshots kept for undo",
         json_schema_extra={"category": "ai", "control": "spinbox", "order": 4},
     )
+    api_provider: str = Field(
+        default="google-gla",
+        title="API provider",
+        description="Cloud provider used with the API key",
+        json_schema_extra={
+            "category": "ai",
+            "control": "combo",
+            "options": [
+                {"label": "Google Gemini", "value": "google-gla"},
+                {"label": "OpenAI", "value": "openai"},
+                {"label": "Anthropic", "value": "anthropic"},
+            ],
+            "order": 5,
+        },
+    )
+    api_key: str = Field(
+        default="",
+        repr=False,
+        title="API key",
+        description="Secret key to fetch and run models from the selected provider",
+        json_schema_extra={"category": "ai", "control": "password", "order": 6},
+    )
     dbus_timeout_seconds: int = Field(
         default=120,
         ge=15,
@@ -122,6 +144,14 @@ class SettingsSchema(BaseModel):
         valid = {"uk", "en", "de", "es"}
         if v not in valid:
             raise ValueError(f"language must be one of {valid}")
+        return v
+
+    @field_validator("api_provider")
+    @classmethod
+    def validate_api_provider(cls, v: str) -> str:
+        valid = {"ollama", "google-gla", "openai", "anthropic"}
+        if v not in valid:
+            raise ValueError(f"api_provider must be one of {valid}")
         return v
 
 

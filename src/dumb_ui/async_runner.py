@@ -18,10 +18,12 @@ class _OperationCallback(QObject):
         self,
         runner: "AsyncOperationRunner",
         on_success: Callable[[Any], None],
+        on_error: Callable[[str], None] | None,
     ) -> None:
         super().__init__(runner)
         self._runner = runner
         self._on_success = on_success
+        self._on_error = on_error
 
     @Slot(object)
     def handle_success(self, result: Any) -> None:
@@ -34,6 +36,8 @@ class _OperationCallback(QObject):
     def handle_error(self, error: str) -> None:
         try:
             self._runner._set_error(error)
+            if self._on_error is not None:
+                self._on_error(error)
         finally:
             self._runner._finish_operation(self)
 
@@ -104,6 +108,8 @@ class AsyncOperationRunner(QObject):
         self.busyChanged.emit()
 
     def _set_error(self, error: str) -> None:
+        if error == self._error:
+            return
         self._error = error
         self.errorChanged.emit()
 
@@ -116,8 +122,9 @@ class AsyncOperationRunner(QObject):
         self,
         operation: Callable[[DumbDbClient], Coroutine[Any, Any, Any]],
         on_success: Callable[[Any], None],
+        on_error: Callable[[str], None] | None,
     ) -> None:
-        callback = _OperationCallback(self, on_success)
+        callback = _OperationCallback(self, on_success, on_error)
         runnable = _OperationRunnable(operation, DumbDbClient())
         runnable.signals.setParent(callback)
         runnable.signals.succeeded.connect(
@@ -137,5 +144,6 @@ class AsyncOperationRunner(QObject):
         self,
         operation: Callable[[DumbDbClient], Coroutine[Any, Any, Any]],
         on_success: Callable[[Any], None],
+        on_error: Callable[[str], None] | None = None,
     ) -> None:
-        self._start_operation(operation, on_success)
+        self._start_operation(operation, on_success, on_error)

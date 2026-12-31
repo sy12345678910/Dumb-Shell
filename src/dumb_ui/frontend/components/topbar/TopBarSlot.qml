@@ -70,8 +70,6 @@ Item {
     ShellPopup {
         id: slotMenu
         parent: slot
-        x: 0
-        y: slot.height + 4
         width: 120
         height: 44
         padding: 4
@@ -89,7 +87,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        onClicked: slotMenu.open()
+        onClicked: slotMenu.openBelow(slot)
     }
 
     DragHandler {

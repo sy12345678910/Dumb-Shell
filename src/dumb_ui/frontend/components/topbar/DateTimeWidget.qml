@@ -53,10 +53,8 @@ ToolButton {
 
     CalendarPopup {
         id: calendarPopup
-        x: control.width - width
-        y: control.height + 6
     }
 
-    onClicked: calendarPopup.open()
+    onClicked: calendarPopup.openBelow(control)
 }
 

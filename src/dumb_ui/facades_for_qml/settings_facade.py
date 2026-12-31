@@ -33,7 +33,9 @@ class SettingsFacade(QObject):
         self._service = SettingsService(self, runner=runner)
         self._get_core_facade = core_facade_getter or (lambda: None)
         self._localization = localization
+        self._model_source: tuple[str, str] | None = None
         self._service.settingsChanged.connect(self.settingsChanged)
+        self._service.settingsSaved.connect(self._on_settings_saved)
         self._service.dirtyChanged.connect(self.dirtyChanged)
         self._service.fontScaleChanged.connect(self.fontScaleChanged)
         self._service.fontFamilyChanged.connect(self.fontFamilyChanged)
@@ -41,6 +43,16 @@ class SettingsFacade(QObject):
         self._service.isDarkChanged.connect(self.isDarkChanged)
         self._service.languageChanged.connect(self._on_language_changed)
         self._service.dbusTimeoutChanged.connect(self._on_dbus_timeout_changed)
+
+    def _on_settings_saved(self) -> None:
+        settings = self._service.settings
+        model_source = (settings.api_provider, settings.api_key)
+        if model_source == self._model_source:
+            return
+        self._model_source = model_source
+        core = self._get_core_facade()
+        if core is not None:
+            core.refreshModels()
 
     @Property(bool, notify=isDarkChanged)
     def isDark(self) -> bool:

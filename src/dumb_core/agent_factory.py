@@ -1,19 +1,16 @@
-import asyncio
 import importlib.util
 import inspect
-import json
 import logging
 import os
-import urllib.request
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import NamedTuple
 
 from pydantic_ai import Agent, ModelSettings, RunContext
-from pydantic_ai.models.openai import OpenAIChatModel
-from pydantic_ai.providers.ollama import OllamaProvider
+from pydantic_ai.models import Model
 
 from dumb_core.long_term_memory import LongTermMemory
+from dumb_core.providers import build_model, list_all_models
 from dumb_core.undo_tracker import UndoTracker
 from shared.dynamic_types import JsonObject
 
@@ -105,11 +102,6 @@ class EngineDeps:
             await result
 
 
-def _fetch_ollama_tags(base_url: str) -> JsonObject:
-    with urllib.request.urlopen(f"{base_url}/api/tags", timeout=5) as response:
-        return json.loads(response.read())
-
-
 _AGENT_INSTRUCTIONS = (
     "You are the assistant of a lightweight Linux desktop shell. "
     "Use the provided tools to inspect the system and perform actions. "
@@ -137,6 +129,7 @@ class AgentFactory:
         self._model_name = model_name
         self._provider = provider
         self._temperature = temperature
+        self._api_key = ""
         self._base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
         self._tools: list[Callable[..., object]] = []
         self._agent: Agent[EngineDeps] | None = None
@@ -160,42 +153,34 @@ class AgentFactory:
         model_name: str | None = None,
         provider: str | None = None,
         temperature: float | None = None,
+        api_key: str | None = None,
     ) -> Agent[EngineDeps]:
         model = model_name or self._model_name
         prov = provider or self._provider
         temp = self._temperature if temperature is None else temperature
+        key = self._api_key if api_key is None else api_key
         if (
             self._agent is not None
             and model == self._model_name
             and prov == self._provider
             and temp == self._temperature
+            and key == self._api_key
         ):
             return self._agent
 
         self._model_name = model
         self._provider = prov
         self._temperature = temp
+        self._api_key = key
         self._agent = self._build_agent()
         return self._agent
 
-    async def list_models(self) -> list[str]:
-        """Return model names available on the configured provider."""
-        if self._provider != "ollama":
-            return []
-        try:
-            data = await asyncio.to_thread(_fetch_ollama_tags, self._base_url)
-        except Exception:
-            logger.exception("Failed to list Ollama models from %s", self._base_url)
-            return []
-        return [str(model["name"]) for model in data.get("models", []) if model.get("name")]
+    async def list_models(self, api_provider: str = "", api_key: str = "") -> list[str]:
+        """Return local Ollama models plus live models for the configured API key."""
+        return await list_all_models(self._base_url, api_provider, api_key)
 
-    def _resolve_model(self) -> OpenAIChatModel | str:
-        if self._provider == "ollama":
-            return OpenAIChatModel(
-                self._model_name,
-                provider=OllamaProvider(base_url=f"{self._base_url}/v1"),
-            )
-        return f"{self._provider}:{self._model_name}"
+    def _resolve_model(self) -> Model | str:
+        return build_model(self._provider, self._model_name, self._api_key, self._base_url)
 
     def _build_agent(self) -> Agent[EngineDeps]:
         return Agent(

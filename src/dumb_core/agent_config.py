@@ -18,6 +18,8 @@ class AgentRuntimeConfig:
     temperature: float
     history_limit: int
     max_undo_entries: int = 20
+    api_provider: str = "google-gla"
+    api_key: str = ""
 
 
 class AgentConfigStore:
@@ -38,6 +40,8 @@ class AgentConfigStore:
             temperature=defaults.temperature,
             history_limit=defaults.history_limit,
             max_undo_entries=defaults.max_undo_entries,
+            api_provider=defaults.api_provider,
+            api_key=defaults.api_key,
         )
 
     async def load(self) -> AgentRuntimeConfig:
@@ -52,6 +56,8 @@ class AgentConfigStore:
             temperature=settings.temperature,
             history_limit=settings.history_limit,
             max_undo_entries=settings.max_undo_entries,
+            api_provider=settings.api_provider,
+            api_key=settings.api_key,
         )
         return self._cached
 

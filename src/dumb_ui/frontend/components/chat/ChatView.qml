@@ -21,6 +21,12 @@ ColumnLayout {
     Connections {
         target: chatFacade
 
+        // failed chat creation leaves no session: drop the unsent prompt
+        function onChatCreateFailed() {
+            root.pendingPromptText = ""
+            root.pendingPromptModel = ""
+        }
+
         function onSelectedSessionChanged() {
             if (chatFacade.selectedSessionId !== "" && root.pendingPromptText !== "") {
                 const sessionId = chatFacade.selectedSessionId

@@ -34,6 +34,7 @@ class SnapshotRepository:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = path.with_suffix(".tmp")
         tmp_path.write_text(payload_json, encoding="utf-8")
+        os.chmod(tmp_path, 0o600)
         os.replace(tmp_path, path)
 
     def delete(self, name: str) -> bool:

@@ -26,26 +26,35 @@ I18N_DIR = Path(__file__).parent / "frontend" / "i18n"
 
 
 def _layer_shell_available() -> bool:
-    """Return True if the Qt Wayland `layer-shell` integration plugin exists."""
+    """Return True if Qt Wayland `layer-shell` plugin and QML module exist."""
     plugin_roots = [
         Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)),
         Path("/usr/lib/qt6/plugins"),
         Path("/usr/lib64/qt6/plugins"),
     ]
-    return any(
+    qml_roots = [
+        Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.QmlImportsPath)),
+        Path("/usr/lib/qt6/qml"),
+        Path("/usr/lib64/qt6/qml"),
+    ]
+    has_plugin = any(
         any((root / "wayland-shell-integration").glob("*layer-shell*.so"))
         for root in plugin_roots
         if (root / "wayland-shell-integration").is_dir()
     )
+    has_qml = any((root / "org" / "kde" / "layershell" / "qmldir").is_file() for root in qml_roots)
+    return has_plugin and has_qml
 
 
-def _configure_shell_env() -> bool:
-    """Enable `wlr-layer-shell` in shell mode when the plugin is available."""
+def _configure_shell_env() -> tuple[bool, bool]:
+    """Return `(shell_mode, use_layer_shell)` and configure Qt shell env."""
     shell_mode = os.environ.get("DUMB_SHELL_MODE") == "1"
-    if shell_mode and os.environ.get("XDG_SESSION_TYPE") == "wayland" and _layer_shell_available():
+    use_layer_shell = (
+        shell_mode and os.environ.get("XDG_SESSION_TYPE") == "wayland" and _layer_shell_available()
+    )
+    if use_layer_shell:
         os.environ.setdefault("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell")
-        return True
-    return shell_mode
+    return shell_mode, use_layer_shell
 
 
 class Localization(QObject):
@@ -100,8 +109,21 @@ class Localization(QObject):
         translator.deleteLater()
 
 
+def _load_entry_qml(engine: QQmlApplicationEngine, use_layer_shell: bool) -> bool:
+    qml_dir = Path(__file__).resolve().parent / "frontend"
+    if use_layer_shell:
+        for sys_qml in (Path("/usr/lib/qt6/qml"), Path("/usr/lib64/qt6/qml")):
+            if sys_qml.is_dir():
+                engine.addImportPath(str(sys_qml))
+        engine.load(QUrl.fromLocalFile(str(qml_dir / "ShellMain.qml")))
+        if engine.rootObjects():
+            return True
+    engine.load(QUrl.fromLocalFile(str(qml_dir / "main.qml")))
+    return bool(engine.rootObjects())
+
+
 def main() -> None:
-    shell_mode = _configure_shell_env()
+    shell_mode, use_layer_shell = _configure_shell_env()
     app = QGuiApplication(sys.argv)
     engine = QQmlApplicationEngine()
     localization = Localization(app, engine, parent=app)
@@ -111,9 +133,7 @@ def main() -> None:
     qml_root = Path(__file__).parent / "frontend"
     engine.addImportPath(str(qml_root))
     engine.addImportPath(str(qml_root / "components"))
-    qml_file = Path(__file__).resolve().parent / "frontend" / "main.qml"
-    engine.load(QUrl.fromLocalFile(str(qml_file)))
-    if not engine.rootObjects():
+    if not _load_entry_qml(engine, use_layer_shell):
         sys.exit(-1)
     sys.exit(app.exec())
 

@@ -16,40 +16,18 @@ Window {
     visible: true
     color: Theme.bg
     title: "Dumb Shell"
-    flags: Qt.FramelessWindowHint | Qt.WindowStaysOnBottomHint
+    // flags: Qt.FramelessWindowHint | Qt.WindowStaysOnBottomHint
 
-    onClosing: function(close) {
-        if (shellMode)
-            close.accepted = false
-    }
+    // onClosing: function(close) {
+    //     if (shellMode)
+    //         close.accepted = false
+    // }
 
     Components.ContextMenu {
         id: globalContextMenu
     }
 
-    Component.onCompleted: {
-        Theme.isDark = settingsFacade.isDark
-        Theme.fontScale = settingsFacade.fontScale
-        Theme.fontFamily = settingsFacade.fontFamily
-        Theme.applyAccentPreset(settingsFacade.accentPresets[settingsFacade.accentPreset])
-        localization.setLocale(settingsFacade.language)
-        settingsFacade.accentPresetChanged.connect(function(preset) {
-            Theme.applyAccentPreset(settingsFacade.accentPresets[preset])
-        })
-        settingsFacade.isDarkChanged.connect(function() {
-            Theme.isDark = settingsFacade.isDark
-            Theme.applyAccentPreset(settingsFacade.accentPresets[settingsFacade.accentPreset])
-        })
-        settingsFacade.fontScaleChanged.connect(function() {
-            Theme.fontScale = settingsFacade.fontScale
-        })
-        settingsFacade.fontFamilyChanged.connect(function() {
-            Theme.fontFamily = settingsFacade.fontFamily
-        })
-        settingsFacade.languageChanged.connect(function(lang) {
-            localization.setLocale(lang)
-        })
-    }
+    SettingsSync {}
 
     Rectangle {
         anchors.fill: parent

@@ -1,16 +1,15 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import themes
 import ui_components
+import topbar
 
-Popup {
+ShellPopup {
     id: popup
     width: 200
     padding: 4
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
     property string contextType: "" // "text", "input", "topbar"
 
@@ -85,25 +84,19 @@ Popup {
     function openForText(copyCallback, x, y) {
         popup.contextType = "text"
         popup.copyCallback = copyCallback
-        popup.x = x
-        popup.y = y
-        popup.open()
+        popup.openAt(x, y)
     }
 
     function openForInput(copyCallback, pasteCallback, x, y) {
         popup.contextType = "input"
         popup.copyCallback = copyCallback
         popup.pasteCallback = pasteCallback
-        popup.x = x
-        popup.y = y
-        popup.open()
+        popup.openAt(x, y)
     }
 
     function openForTopBar(openSettingsCallback, x, y) {
         popup.contextType = "topbar"
         popup.openSettingsCallback = openSettingsCallback
-        popup.x = x
-        popup.y = y
-        popup.open()
+        popup.openAt(x, y)
     }
 }
