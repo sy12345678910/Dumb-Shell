@@ -1,10 +1,18 @@
 import dataclasses
+import json
 from typing import Any
 
 from pydantic_ai.messages import ModelRequest, ToolReturnPart
 
 MAX_TOOL_RETURN_CHARS = 4000
 _TRUNCATION_NOTE = "\n…[truncated]"
+
+
+def _as_text(content: object) -> str:
+    """Tool results are usually dicts or lists: measure what the model receives."""
+    if isinstance(content, str):
+        return content
+    return json.dumps(content, ensure_ascii=False, default=str)
 
 
 class SessionHistoryStore:
@@ -49,12 +57,8 @@ class SessionHistoryStore:
         new_parts = []
         changed = False
         for part in parts:
-            content = getattr(part, "content", None)
-            if (
-                isinstance(part, ToolReturnPart)
-                and isinstance(content, str)
-                and len(content) > MAX_TOOL_RETURN_CHARS
-            ):
+            content = _as_text(part.content) if isinstance(part, ToolReturnPart) else ""
+            if isinstance(part, ToolReturnPart) and len(content) > MAX_TOOL_RETURN_CHARS:
                 new_parts.append(
                     dataclasses.replace(
                         part,

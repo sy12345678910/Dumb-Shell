@@ -17,10 +17,11 @@ src/dumb_core/
 ├── agent_factory.py      # AgentFactory, EngineDeps, plugin loader, secret masking
 ├── engine_validation.py  # tool calls/results → IPC payloads
 ├── providers.py          # provider registry, model discovery and builders
-├── model_probe.py        # filters out non-working models (24 h cache)
+├── model_probe.py        # drops Ollama models without tool support (24 h cache)
 ├── agent_config.py       # AgentConfigStore
 ├── long_term_memory.py   # LongTermMemory
 ├── session_history.py    # SessionHistoryStore
+├── history_restore.py    # stored chat → model history
 ├── undo_tracker.py       # UndoTracker
 └── plugins/              # agent tools
 ```
@@ -35,12 +36,15 @@ src/dumb_core/
 
 - A single `_run_lock`: one prompt at a time, others queue. Per-session parallelism would require
   redesigning approvals, history and stream routing.
-- `stop()` cancels the active run and all queued ones.
+- `stop()` cancels the active run and all queued ones; an undoable action finishes first.
+- A run stops itself 10 s before `dbus_timeout_seconds`, so the UI never gives up on a live run.
 - Config is reloaded on every run; the agent is rebuilt only when model, provider,
   temperature, key or tool search limit changes.
 - `AgentConfigStore` falls back to the last loaded config if `dumb-db` is unreachable.
-- History is in memory only, last `history_limit` messages; tool returns are capped at 4000 chars.
-  It is dropped when the chat no longer exists.
+- History holds the last `history_limit` messages in memory; tool returns are capped at 4000 chars.
+  After a restart it is rebuilt from the chat in `dumb-db` (text only). It is dropped when the chat
+  no longer exists.
+- `PromptResponse.error` carries tool errors only when there is no answer.
 
 ## Providers
 
@@ -52,7 +56,8 @@ src/dumb_core/
 ## Tools
 
 - Loaded from `plugins/*.py` by path; files starting with `_` are skipped.
-- The model discovers tools through `ToolSearch` (keyword strategy), so the docstring must be
+- Frequent tools (`_ALWAYS_VISIBLE_TOOLS`) are always visible; the model discovers the rest through
+  `ToolSearch` (keyword strategy), so their docstrings must be
   searchable by short English keywords. Its first sentence is the activity message in the UI.
 - Decorator: `@system_tool(approval=False, undoable=False)`; first parameter is
   `ctx: RunContext[EngineDeps]`.

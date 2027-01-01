@@ -1,6 +1,7 @@
 """Stop must cancel the run it was aimed at, including its subprocesses."""
 
 import asyncio
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -27,7 +28,7 @@ def _ctx() -> SimpleNamespace:
 def _alive(pid: int) -> bool:
     try:
         stat = Path(f"/proc/{pid}/stat").read_text()
-    except FileNotFoundError:
+    except OSError:  # the process may vanish between any two reads
         return False
     return stat.rsplit(") ", 1)[1][0] != "Z"
 
@@ -48,7 +49,8 @@ async def _assert_dies(pid: int) -> None:
         if not _alive(pid):
             return
         await asyncio.sleep(0.01)
-    os.kill(pid, 9)
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(pid, 9)
     pytest.fail(f"process {pid} survived")
 
 

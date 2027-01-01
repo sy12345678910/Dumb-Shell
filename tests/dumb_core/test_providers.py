@@ -36,7 +36,7 @@ async def test_list_all_models_merges_ollama_and_cloud(monkeypatch) -> None:
             }
         return {}
 
-    async def keep_all(self, client, provider, names, base_url, api_key) -> list[str]:
+    async def keep_all(self, client, provider, names, base_url) -> list[str]:
         return names
 
     monkeypatch.setattr(providers, "_fetch_json", fake_fetch)
@@ -51,22 +51,31 @@ async def test_list_all_models_merges_ollama_and_cloud(monkeypatch) -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "body", "kept"),
+    ("status", "capabilities", "kept"),
     [
-        (200, "{}", True),
-        (404, "model is no longer available", False),
-        (400, "not a chat model", False),
-        (400, "max_tokens or model output limit was reached", True),
-        (429, "Quota exceeded, limit: 0, model: x", False),
-        (429, "Quota exceeded, limit: 10, model: x", True),
-        (503, "overloaded", True),
+        (200, ["tools"], True),
+        (200, ["embedding"], False),
+        (404, None, False),
+        (503, None, True),
     ],
 )
-async def test_probe_drops_only_definitely_broken_models(status, body, kept) -> None:
-    transport = httpx.MockTransport(lambda _request: httpx.Response(status, text=body))
+async def test_probe_drops_only_definitely_broken_ollama_models(
+    status: int, capabilities: list[str] | None, kept: bool
+) -> None:
+    body = {"capabilities": capabilities} if capabilities is not None else {}
+    transport = httpx.MockTransport(lambda _request: httpx.Response(status, json=body))
     async with httpx.AsyncClient(transport=transport) as client:
-        result = await ModelProbe().filter_working(client, "google-gla", ["m"], "", "key")
+        result = await ModelProbe().filter_working(client, "ollama", ["m"], "http://ollama")
     assert result == (["m"] if kept else [])
+
+
+async def test_cloud_models_are_not_probed() -> None:
+    def fail(request: httpx.Request) -> httpx.Response:
+        raise AssertionError(f"unexpected probe request to {request.url}")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(fail)) as client:
+        result = await ModelProbe().filter_working(client, "google-gla", ["gemini-2.5-flash"], "")
+    assert result == ["gemini-2.5-flash"]
 
 
 async def test_probe_drops_ollama_models_without_tool_support() -> None:
@@ -76,6 +85,6 @@ async def test_probe_drops_ollama_models_without_tool_support() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
         result = await ModelProbe().filter_working(
-            client, "ollama", ["chat", "embed"], "http://ollama", ""
+            client, "ollama", ["chat", "embed"], "http://ollama"
         )
     assert result == ["chat"]

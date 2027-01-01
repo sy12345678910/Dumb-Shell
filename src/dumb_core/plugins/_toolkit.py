@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import fnmatch
 import inspect
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from functools import wraps
 from pathlib import Path
 
@@ -113,6 +114,56 @@ def _tool_error_result(action_name: str, kwargs: JsonObject, error: str) -> Json
     }
 
 
+async def _invoke(
+    func: Callable[..., object],
+    ctx: RunContext[EngineDeps],
+    args: tuple[object, ...],
+    kwargs: JsonObject,
+) -> object:
+    outcome = func(ctx, *args, **kwargs)
+    if inspect.isawaitable(outcome):
+        outcome = await outcome
+    return outcome
+
+
+async def _settle_after_cancel(
+    ctx: RunContext[EngineDeps],
+    action_name: str,
+    message: str,
+    snapshot: object,
+    task: asyncio.Task[object],
+) -> None:
+    """Wait for an action that Stop interrupted and record its undo entry.
+
+    A thread cannot be interrupted, so the side effect may already have happened.
+    """
+    while not task.done():
+        with contextlib.suppress(asyncio.CancelledError):
+            await asyncio.wait({task})
+    if task.cancelled() or task.exception() is not None:
+        await _discard_if_present(ctx, snapshot)
+    else:
+        await _record_undo(ctx, action_name, message, snapshot, task.result())
+
+
+async def _run_action(
+    ctx: RunContext[EngineDeps],
+    action_name: str,
+    message: str,
+    snapshot: object,
+    invocation: Callable[[], Awaitable[object]],
+) -> object:
+    """Run a tool; with a snapshot, Stop waits for the action instead of abandoning it."""
+    if snapshot is None:
+        return await invocation()
+    task = asyncio.ensure_future(invocation())
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await _settle_after_cancel(ctx, action_name, message, snapshot, task)
+        raise
+
+
 def system_tool(
     *, approval: bool = False, undoable: bool = False
 ) -> Callable[[Callable[..., object]], Callable[..., object]]:
@@ -140,9 +191,9 @@ def system_tool(
             try:
                 if undoable:
                     snapshot = await _required_snapshot(ctx, action_name, kwargs)
-                outcome = func(ctx, *args, **kwargs)
-                if inspect.isawaitable(outcome):
-                    outcome = await outcome
+                outcome = await _run_action(
+                    ctx, action_name, message, snapshot, lambda: _invoke(func, ctx, args, kwargs)
+                )
             except TimeoutError:
                 await _discard_if_present(ctx, snapshot)
                 await ctx.deps.report("timed_out", message)

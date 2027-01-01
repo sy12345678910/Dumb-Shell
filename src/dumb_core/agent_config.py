@@ -21,6 +21,7 @@ class AgentRuntimeConfig:
     api_provider: str = "google-gla"
     api_key: str = ""
     tool_search_limit: int = 5
+    reply_timeout_seconds: int = 120
 
 
 class AgentConfigStore:
@@ -44,6 +45,7 @@ class AgentConfigStore:
             api_provider=defaults.api_provider,
             api_key=defaults.api_key,
             tool_search_limit=defaults.tool_search_limit,
+            reply_timeout_seconds=defaults.dbus_timeout_seconds,
         )
 
     async def load(self) -> AgentRuntimeConfig:
@@ -61,6 +63,7 @@ class AgentConfigStore:
             api_provider=settings.api_provider,
             api_key=settings.api_key,
             tool_search_limit=settings.tool_search_limit,
+            reply_timeout_seconds=settings.dbus_timeout_seconds,
         )
         return self._cached
 

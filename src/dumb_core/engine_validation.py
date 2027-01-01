@@ -2,7 +2,7 @@ import json
 import uuid
 from typing import Any
 
-from pydantic_ai.messages import ToolCallPart, ToolReturnPart
+from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart, ToolReturnPart
 
 from dumb_core.agent_factory import SECRET_ARG_MARKERS, mask_secret_args
 from shared.ipc_schemas import ApprovalRequestPayload, PromptResponse
@@ -22,25 +22,22 @@ def parse_approval_request(
     )
 
 
-def build_prompt_response(
-    session_id: str,
-    result: Any,
-    output: Any | None = None,
-) -> PromptResponse:
-    """Build a PromptResponse directly from a Pydantic AI run or stream result."""
+def build_prompt_response(session_id: str, result: Any) -> PromptResponse:
+    """Build a PromptResponse from a finished Pydantic AI run.
+
+    Content is the text of every model response in the run, so text written
+    before a tool call (already streamed to the UI) is kept in the final message.
+    """
     calls: dict[str, ToolCallPart] = {}
     actions: list[dict[str, Any]] = []
     content_parts: list[str] = []
     errors: list[str] = []
 
-    resolved_output = output if output is not None else getattr(result, "output", None)
-    if isinstance(resolved_output, str):
-        if resolved_output.strip():
-            content_parts.append(resolved_output)
-    elif resolved_output is not None:
-        content_parts.append(json.dumps(resolved_output, ensure_ascii=False, default=str))
-
     for message in result.new_messages():
+        if isinstance(message, ModelResponse):
+            text = "".join(part.content for part in message.parts if isinstance(part, TextPart))
+            if text.strip():
+                content_parts.append(text)
         for part in message.parts:
             if isinstance(part, ToolCallPart):
                 calls[part.tool_call_id] = part
@@ -52,9 +49,11 @@ def build_prompt_response(
 
     return PromptResponse(
         session_id=session_id,
-        content="\n".join(content_parts),
+        content="\n\n".join(content_parts),
         action_json=json.dumps(actions, ensure_ascii=False, default=str),
-        error="; ".join(errors) if errors else None,
+        # The UI drops the answer when `error` is set, so report tool errors there
+        # only if there is no answer; `action_json` always carries them.
+        error="; ".join(errors) if errors and not content_parts else None,
     )
 
 

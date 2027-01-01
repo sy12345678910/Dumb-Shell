@@ -5,6 +5,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic_ai.messages import ModelMessage
+
 from dumb_core.agent_config import AgentConfigStore, AgentRuntimeConfig
 from dumb_core.agent_factory import (
     AgentFactory,
@@ -14,11 +16,13 @@ from dumb_core.agent_factory import (
     load_tools_from_dir,
 )
 from dumb_core.engine_validation import build_prompt_response, parse_approval_request
+from dumb_core.history_restore import restore_history
 from dumb_core.long_term_memory import LongTermMemory
 from dumb_core.providers import split_model_ref
 from dumb_core.session_history import SessionHistoryStore
 from dumb_core.text_stream import TextStreamForwarder
 from dumb_core.undo_tracker import UndoTracker
+from shared.chat_schemas import ChatMessageSchema
 from shared.dynamic_types import JsonObject
 from shared.ipc_schemas import (
     ApprovalRequestPayload,
@@ -30,6 +34,10 @@ from shared.ipc_schemas import (
 logger = logging.getLogger(__name__)
 
 _PLUGINS_DIR = Path(__file__).resolve().parent / "plugins"
+
+# How much earlier than the caller's D-Bus timeout a run gives up.
+_REPLY_MARGIN_SECONDS = 10.0
+_TIMEOUT_REASON = "The request exceeded the time limit"
 
 ProgressCallback = Callable[[ProgressPayload], Awaitable[None] | None]
 StreamChunkCallback = Callable[[str, str], Awaitable[None] | None]
@@ -62,6 +70,7 @@ class DumbCoreEngine:
         memory: LongTermMemory | None = None,
         chat_exists: Callable[[str], Awaitable[bool]] | None = None,
         undo_tracker: UndoTracker | None = None,
+        load_messages: Callable[[str], Awaitable[list[ChatMessageSchema]]] | None = None,
     ) -> None:
         self._on_progress = on_progress
         self._on_approval = on_approval
@@ -70,6 +79,7 @@ class DumbCoreEngine:
         self._memory = memory
         self._chat_exists = chat_exists
         self._undo = undo_tracker
+        self._load_messages = load_messages
         self._factory = AgentFactory(model_name, provider)
         self._factory.add_tools(list(tools or ()))
         self._factory.add_tools(load_tools_from_dir(_PLUGINS_DIR))
@@ -162,6 +172,7 @@ class DumbCoreEngine:
         on_approval: ApprovalCallback | None = None,
         on_stream_chunk: StreamChunkCallback | None = None,
     ) -> PromptResponse:
+        accepted_at = asyncio.get_running_loop().time()
         scheduled = _ScheduledRun(
             asyncio.create_task(
                 self._run_locked(
@@ -169,6 +180,7 @@ class DumbCoreEngine:
                     on_progress or self._on_progress,
                     on_approval or self._on_approval,
                     on_stream_chunk or self._on_stream_chunk,
+                    accepted_at,
                 )
             )
         )
@@ -195,11 +207,14 @@ class DumbCoreEngine:
         progress_cb: ProgressCallback | None,
         approval_cb: ApprovalCallback | None,
         stream_cb: StreamChunkCallback | None,
+        accepted_at: float,
     ) -> PromptResponse:
         async with self._run_lock:
+            deadline: asyncio.TimerHandle | None = None
             await self._emit(progress_cb, request.session_id, "started", "Starting engine...")
             try:
                 config = await self._load_config()
+                deadline = self._arm_deadline(accepted_at, config.reply_timeout_seconds)
                 await self._drop_history_if_chat_deleted(request.session_id)
                 raw_model = request.model_name or config.model_name
                 resolved_provider, resolved_model = split_model_ref(
@@ -226,6 +241,28 @@ class DumbCoreEngine:
                     content="",
                     error=str(exc),
                 )
+            finally:
+                if deadline is not None:
+                    deadline.cancel()
+
+    def _arm_deadline(self, accepted_at: float, reply_timeout: float) -> asyncio.TimerHandle:
+        """Stop the current run before its caller gives up waiting for the reply."""
+        task = asyncio.current_task()
+        scheduled = next(run for run in self._runs if run.task is task)
+        when = accepted_at + max(reply_timeout - _REPLY_MARGIN_SECONDS, 0.0)
+        return asyncio.get_running_loop().call_at(when, self._cancel, scheduled, _TIMEOUT_REASON)
+
+    async def _history_for(self, request: PromptRequest) -> list[ModelMessage]:
+        """In-memory history, or the stored chat after a daemon restart."""
+        history = self._history.get(request.session_id)
+        if history or self._load_messages is None:
+            return history
+        try:
+            stored = await self._load_messages(request.session_id)
+        except Exception:
+            logger.exception("Failed to restore history for %s", request.session_id)
+            return history
+        return restore_history(stored, request.text, self._history.max_messages)
 
     async def _drop_history_if_chat_deleted(self, session_id: str) -> None:
         """Forget in-memory history for sessions deleted from dumb-db."""
@@ -263,7 +300,7 @@ class DumbCoreEngine:
         result = await agent.run(
             request.text,
             deps=deps,
-            message_history=self._history.get(request.session_id) or None,
+            message_history=await self._history_for(request) or None,
             event_stream_handler=TextStreamForwarder(emit_delta),
         )
         self._history.record(request.session_id, list(result.all_messages()))
@@ -272,7 +309,10 @@ class DumbCoreEngine:
     def stop(self, reason: str = "Stopped by user") -> None:
         """Cancel the active run and every run still waiting for its turn."""
         for scheduled in self._runs:
-            # Cancel only once, so a repeated Stop cannot interrupt process cleanup.
-            if scheduled.stop_reason is None and not scheduled.task.done():
-                scheduled.stop_reason = reason
-                scheduled.task.cancel()
+            self._cancel(scheduled, reason)
+
+    def _cancel(self, scheduled: _ScheduledRun, reason: str) -> None:
+        # Cancel only once, so a repeated Stop cannot interrupt process cleanup.
+        if scheduled.stop_reason is None and not scheduled.task.done():
+            scheduled.stop_reason = reason
+            scheduled.task.cancel()

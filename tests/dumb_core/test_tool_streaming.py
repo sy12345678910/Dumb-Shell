@@ -48,6 +48,19 @@ async def test_preamble_then_tool_then_final_answer() -> None:
 
     response = await engine.run(PromptRequest(session_id="s", text="number?", model_name="m"))
 
-    assert response.content == "It is 42."
+    assert response.content == "Let me check.\n\nIt is 42."
     assert response.error is None
     assert "".join(chunks) == "Let me check.\n\nIt is 42."
+
+
+def test_frequent_tools_stay_visible_and_rest_are_deferred() -> None:
+    from dumb_core.agent_factory import AgentFactory
+    from dumb_core.plugins import memory_tools, wm
+
+    factory = AgentFactory("m", "ollama")
+    factory.add_tools([read_magic_number, memory_tools.remember_fact, wm.get_windows])
+
+    deferred = factory._deferred_tool_names()
+    assert "remember_fact" not in deferred
+    assert "read_magic_number" in deferred
+    assert "get_windows" in deferred

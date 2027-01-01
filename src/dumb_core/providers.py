@@ -15,18 +15,27 @@ from pydantic_ai.providers.google import GoogleProvider
 from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 
-from dumb_core.model_probe import (
-    ANTHROPIC_API_URL,
-    GOOGLE_API_URL,
-    OPENAI_API_URL,
-    ModelProbe,
-    anthropic_headers,
-    google_headers,
-    openai_headers,
-)
+from dumb_core.model_probe import ModelProbe
 from shared.dynamic_types import JsonObject
 
 logger = logging.getLogger(__name__)
+
+GOOGLE_API_URL = "https://generativelanguage.googleapis.com/v1beta"
+OPENAI_API_URL = "https://api.openai.com/v1"
+ANTHROPIC_API_URL = "https://api.anthropic.com/v1"
+
+
+def google_headers(api_key: str) -> dict[str, str]:
+    return {"x-goog-api-key": api_key}
+
+
+def openai_headers(api_key: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {api_key}"}
+
+
+def anthropic_headers(api_key: str) -> dict[str, str]:
+    return {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+
 
 _REQUEST_TIMEOUT = 10
 
@@ -137,7 +146,7 @@ async def list_provider_models(
     try:
         async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
             names = await spec.fetcher(client, ollama_base_url, api_key)
-            names = await probe.filter_working(client, provider, names, ollama_base_url, api_key)
+            names = await probe.filter_working(client, provider, names, ollama_base_url)
     except (httpx.HTTPError, ValueError):
         logger.warning("Failed to list models for provider %s", provider, exc_info=True)
         return []

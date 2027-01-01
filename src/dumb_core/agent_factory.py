@@ -20,6 +20,23 @@ logger = logging.getLogger(__name__)
 
 SECRET_ARG_MARKERS = ("password", "secret", "token", "api_key")
 
+# Tools the model may call without searching first; all others are found via search.
+_ALWAYS_VISIBLE_TOOLS = frozenset(
+    {
+        "remember_fact",
+        "recall_memories",
+        "forget_memory",
+        "run_shell_command",
+        "get_disk_usage",
+        "list_files",
+        "get_cpu_usage",
+        "get_memory_usage",
+        "list_processes",
+    }
+)
+# Pydantic AI default is 1: one wrong tool call from a small model ends the run.
+_TOOL_RETRIES = 3
+
 
 class ApprovalResult(NamedTuple):
     """Outcome of a user approval request, optionally carrying user input."""
@@ -196,6 +213,9 @@ class AgentFactory:
     def _resolve_model(self) -> Model | str:
         return build_model(self._provider, self._model_name, self._api_key, self._base_url)
 
+    def _deferred_tool_names(self) -> list[str]:
+        return [tool.__name__ for tool in self._tools if tool.__name__ not in _ALWAYS_VISIBLE_TOOLS]
+
     def _build_agent(self) -> Agent[EngineDeps]:
         return Agent(
             self._resolve_model(),
@@ -203,9 +223,14 @@ class AgentFactory:
             instructions=[_AGENT_INSTRUCTIONS, _memory_instructions],
             deps_type=EngineDeps,
             tools=self._tools,
+            retries=_TOOL_RETRIES,
             # "keywords" searches locally, so `max_results` applies to every provider.
             capabilities=[
-                ToolSearch(strategy="keywords", tools="all", max_results=self._tool_search_limit)
+                ToolSearch(
+                    strategy="keywords",
+                    tools=self._deferred_tool_names(),
+                    max_results=self._tool_search_limit,
+                )
             ],
             model_settings=ModelSettings(temperature=self._temperature, thinking=False),
         )

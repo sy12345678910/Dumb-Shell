@@ -7,6 +7,7 @@ import pytest
 
 from dumb_core.agent_factory import ApprovalResult, EngineDeps
 from dumb_core.plugins import (
+    _wm_client,
     disk_tools,
     process_tools,
     shell_tools,
@@ -571,7 +572,7 @@ class _FakeSystemClient:
 @pytest.fixture
 def fake_system_client(monkeypatch):
     fake = _FakeSystemClient()
-    monkeypatch.setattr(wm, "_client", fake)
+    monkeypatch.setattr(_wm_client, "_client", fake)
     return fake
 
 
