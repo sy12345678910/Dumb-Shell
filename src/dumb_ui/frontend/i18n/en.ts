@@ -411,6 +411,14 @@
         <translation>Number of messages kept in context</translation>
     </message>
     <message>
+        <source>Tools per search</source>
+        <translation>Tools per search</translation>
+    </message>
+    <message>
+        <source>How many tools the model receives from one tool search</source>
+        <translation>How many tools the model receives from one tool search</translation>
+    </message>
+    <message>
         <source>D-Bus timeout</source>
         <translation>D-Bus timeout</translation>
     </message>

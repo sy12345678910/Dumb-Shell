@@ -34,15 +34,19 @@ class UndoTracker:
         self._system = system_client
         self.max_entries = max(1, int(max_entries))
 
+    def needs_snapshot(self, tool_name: str, kwargs: JsonObject) -> bool:
+        """Whether this call changes state and must be backed up first."""
+        return not (tool_name == "delete_file" and kwargs.get("dry_run", True))
+
     async def capture_before(self, tool_name: str, kwargs: JsonObject) -> PendingSnapshot | None:
-        """Capture state before an undoable tool runs, or None to skip."""
+        """Capture state before an undoable tool runs, or None if that failed."""
         entry_id = uuid.uuid4().hex
         try:
             payload = await self._build_payload(tool_name, kwargs, entry_id)
         except Exception:
             logger.exception("Failed to capture undo snapshot for %s", tool_name)
             return None
-        if payload is None:
+        if not payload:
             return None
         blob = payload.get("blob_path")
         return PendingSnapshot(
@@ -68,8 +72,6 @@ class UndoTracker:
     async def _capture_file_payload(
         self, tool_name: str, kwargs: JsonObject, entry_id: str
     ) -> JsonObject | None:
-        if tool_name == "delete_file" and kwargs.get("dry_run", True):
-            return None
         path = kwargs.get("path")
         if not isinstance(path, str) or not path:
             return None

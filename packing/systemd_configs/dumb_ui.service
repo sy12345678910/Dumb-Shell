@@ -8,7 +8,9 @@ PartOf=graphical-session.target
 Type=simple
 Environment=DUMB_SHELL_MODE=1
 Environment=XDG_SESSION_TYPE=wayland
-ExecStart=%h/.local/bin/dumb-ui
+# System Python: its PySide6 matches the system layer-shell-qt (the uv venv wheel does not).
+Environment=PYTHONPATH=@REPO_SRC@
+ExecStart=/usr/bin/python3 -m dumb_ui.ui_endpoint
 Restart=always
 RestartSec=1
 

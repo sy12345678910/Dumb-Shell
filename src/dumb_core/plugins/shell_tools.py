@@ -6,6 +6,7 @@ from typing import Any
 from pydantic_ai import RunContext
 
 from dumb_core.agent_factory import EngineDeps
+from dumb_core.plugins._process import SUDO_GROUP_WRAPPER, communicate_in_group
 from dumb_core.plugins._toolkit import system_tool
 
 
@@ -17,14 +18,14 @@ async def run_shell_command(
 ) -> dict[str, Any]:
     """Run a shell command and return its stdout, stderr and exit code.
     timeout sets maximum seconds to wait (default 30)."""
-    proc: asyncio.subprocess.Process | None = None
     try:
         proc = await asyncio.create_subprocess_shell(
             command,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            start_new_session=True,
         )
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        stdout, stderr = await communicate_in_group(proc, timeout)
         return {
             "command": command,
             "exit_code": proc.returncode,
@@ -33,9 +34,6 @@ async def run_shell_command(
             "timed_out": False,
         }
     except TimeoutError:
-        if proc is not None:
-            proc.kill()
-            await proc.wait()
         return {
             "command": command,
             "exit_code": -1,
@@ -65,7 +63,6 @@ async def run_sudo_command(
     sudo via stdin — it is never echoed, logged or returned.
     IMPORTANT: always pass password=\"\" — the real value is injected
     from the user's approval input."""
-    proc: asyncio.subprocess.Process | None = None
     try:
         proc = await asyncio.create_subprocess_exec(
             "sudo",
@@ -74,13 +71,16 @@ async def run_sudo_command(
             "",
             "sh",
             "-c",
+            SUDO_GROUP_WRAPPER,
+            "sh",
             command,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            start_new_session=True,
         )
-        stdout, stderr = await asyncio.wait_for(
-            proc.communicate(input=f"{password}\n".encode()), timeout=timeout
+        stdout, stderr = await communicate_in_group(
+            proc, timeout, f"{password}\n".encode(), term_first=True
         )
         return {
             "command": command,
@@ -90,9 +90,6 @@ async def run_sudo_command(
             "timed_out": False,
         }
     except TimeoutError:
-        if proc is not None:
-            proc.kill()
-            await proc.wait()
         return {
             "command": command,
             "exit_code": -1,

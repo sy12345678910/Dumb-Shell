@@ -20,6 +20,7 @@ class AgentRuntimeConfig:
     max_undo_entries: int = 20
     api_provider: str = "google-gla"
     api_key: str = ""
+    tool_search_limit: int = 5
 
 
 class AgentConfigStore:
@@ -42,6 +43,7 @@ class AgentConfigStore:
             max_undo_entries=defaults.max_undo_entries,
             api_provider=defaults.api_provider,
             api_key=defaults.api_key,
+            tool_search_limit=defaults.tool_search_limit,
         )
 
     async def load(self) -> AgentRuntimeConfig:
@@ -58,6 +60,7 @@ class AgentConfigStore:
             max_undo_entries=settings.max_undo_entries,
             api_provider=settings.api_provider,
             api_key=settings.api_key,
+            tool_search_limit=settings.tool_search_limit,
         )
         return self._cached
 

@@ -1,9 +1,17 @@
 import asyncio
 import json
-from contextlib import asynccontextmanager
 
 import pytest
-from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolCallPart, ToolReturnPart
+from pydantic_ai.messages import (
+    ModelRequest,
+    ModelResponse,
+    PartDeltaEvent,
+    PartStartEvent,
+    TextPart,
+    TextPartDelta,
+    ToolCallPart,
+    ToolReturnPart,
+)
 
 from dumb_core.engine import DumbCoreEngine
 from shared.ipc_schemas import ApprovalRequestPayload, ProgressPayload, PromptRequest
@@ -20,12 +28,12 @@ class _FakeRunResult:
         self._messages = messages or [ModelResponse(parts=[TextPart(content=output)])]
         self._chunks = chunks if chunks is not None else ([output] if output else [])
 
-    async def stream_text(self, *, delta: bool = False, debounce_by: float | None = 0.1):
-        for chunk in self._chunks:
-            yield chunk
-
-    async def get_output(self) -> str:
-        return self.output
+    async def events(self):
+        for index, chunk in enumerate(self._chunks):
+            if index == 0:
+                yield PartStartEvent(index=0, part=TextPart(content=chunk))
+            else:
+                yield PartDeltaEvent(index=0, delta=TextPartDelta(content_delta=chunk))
 
     def all_messages(self) -> list:
         return list(self._messages)
@@ -39,12 +47,15 @@ class _FakeAgent:
         self.model = model
         self.run_error: Exception | None = None
 
-    @asynccontextmanager
-    async def run_stream(self, user_prompt: str, deps=None, message_history=None):
-        result = await self.run(user_prompt, deps=deps, message_history=message_history)
-        yield result
+    async def run(
+        self, user_prompt: str, deps=None, message_history=None, event_stream_handler=None
+    ):
+        result = await self._produce(user_prompt, deps)
+        if event_stream_handler is not None:
+            await event_stream_handler(None, result.events())
+        return result
 
-    async def run(self, user_prompt: str, deps=None, message_history=None):
+    async def _produce(self, user_prompt: str, deps):
         if self.run_error is not None:
             raise self.run_error
 

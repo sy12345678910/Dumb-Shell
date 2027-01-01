@@ -11,6 +11,7 @@ from pathlib import Path
 from pydantic_ai import RunContext
 
 from dumb_core.agent_factory import SECRET_ARG_MARKERS, EngineDeps, mask_secret_args
+from dumb_core.plugins._process import communicate_in_group
 from shared.dynamic_types import JsonObject
 
 MAX_SEARCH_RESULTS = 500
@@ -62,6 +63,19 @@ def _is_tool_failure(outcome: object) -> bool:
 async def _discard_if_present(ctx: RunContext[EngineDeps], snapshot: object) -> None:
     if snapshot is not None and ctx.deps.undo is not None:
         await ctx.deps.undo.discard(snapshot)  # type: ignore[arg-type]
+
+
+async def _required_snapshot(
+    ctx: RunContext[EngineDeps], action_name: str, kwargs: JsonObject
+) -> object:
+    """Back up state before the tool runs; raise so that it does not run unprotected."""
+    tracker = ctx.deps.undo
+    if tracker is None or not tracker.needs_snapshot(action_name, kwargs):
+        return None
+    snapshot = await tracker.capture_before(action_name, dict(kwargs))
+    if snapshot is None:
+        raise RuntimeError("Could not create an undo backup; action was not executed")
+    return snapshot
 
 
 async def _record_undo(
@@ -121,13 +135,11 @@ def system_tool(
 
             message = _format_tool_message(activity, kwargs)
             await ctx.deps.report("started", message)
-            snapshot = (
-                await ctx.deps.undo.capture_before(action_name, dict(kwargs))
-                if undoable and ctx.deps.undo is not None
-                else None
-            )
+            snapshot = None
 
             try:
+                if undoable:
+                    snapshot = await _required_snapshot(ctx, action_name, kwargs)
                 outcome = func(ctx, *args, **kwargs)
                 if inspect.isawaitable(outcome):
                     outcome = await outcome
@@ -197,7 +209,7 @@ async def exec_capture(
 ) -> JsonObject:
     """Run a command via exec (no shell) and capture output.
 
-    On timeout the subprocess is killed and reaped before returning.
+    On timeout or cancellation the whole process group is killed and reaped.
     """
     display = " ".join(args)
     try:
@@ -205,6 +217,7 @@ async def exec_capture(
             *args,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            start_new_session=True,
         )
     except Exception as exc:
         return {
@@ -215,10 +228,8 @@ async def exec_capture(
             "timed_out": False,
         }
     try:
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        stdout, stderr = await communicate_in_group(proc, timeout)
     except TimeoutError:
-        proc.kill()
-        await proc.wait()
         return {
             "command": display,
             "exit_code": -1,

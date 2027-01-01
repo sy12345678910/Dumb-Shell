@@ -2,6 +2,7 @@ import asyncio
 import inspect
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from dumb_core.agent_config import AgentConfigStore, AgentRuntimeConfig
@@ -16,6 +17,7 @@ from dumb_core.engine_validation import build_prompt_response, parse_approval_re
 from dumb_core.long_term_memory import LongTermMemory
 from dumb_core.providers import split_model_ref
 from dumb_core.session_history import SessionHistoryStore
+from dumb_core.text_stream import TextStreamForwarder
 from dumb_core.undo_tracker import UndoTracker
 from shared.dynamic_types import JsonObject
 from shared.ipc_schemas import (
@@ -35,6 +37,14 @@ ApprovalCallback = Callable[
     [ApprovalRequestPayload],
     Awaitable[ApprovalResult | bool] | ApprovalResult | bool,
 ]
+
+
+@dataclass(eq=False)
+class _ScheduledRun:
+    """One `run()` call, queued or active, that `stop()` can cancel."""
+
+    task: asyncio.Task[PromptResponse]
+    stop_reason: str | None = None
 
 
 class DumbCoreEngine:
@@ -64,9 +74,7 @@ class DumbCoreEngine:
         self._factory.add_tools(list(tools or ()))
         self._factory.add_tools(load_tools_from_dir(_PLUGINS_DIR))
         self._history = SessionHistoryStore()
-        self._stopped = False
-        self._stop_reason = "Stopped by user"
-        self._run_task: asyncio.Task[object] | None = None
+        self._runs: set[_ScheduledRun] = set()
         self._init_lock = asyncio.Lock()
         self._run_lock = asyncio.Lock()
 
@@ -79,7 +87,6 @@ class DumbCoreEngine:
     ) -> None:
         async with self._init_lock:
             self._factory.ensure_agent(model_name, provider, temperature, api_key)
-            self.resume()
 
     async def _load_config(self) -> AgentRuntimeConfig:
         if self._config_store is None:
@@ -155,12 +162,41 @@ class DumbCoreEngine:
         on_approval: ApprovalCallback | None = None,
         on_stream_chunk: StreamChunkCallback | None = None,
     ) -> PromptResponse:
-        progress_cb = on_progress or self._on_progress
-        approval_cb = on_approval or self._on_approval
-        stream_cb = on_stream_chunk or self._on_stream_chunk
+        scheduled = _ScheduledRun(
+            asyncio.create_task(
+                self._run_locked(
+                    request,
+                    on_progress or self._on_progress,
+                    on_approval or self._on_approval,
+                    on_stream_chunk or self._on_stream_chunk,
+                )
+            )
+        )
+        # Registered before the first await, so `stop()` sees queued runs too.
+        self._runs.add(scheduled)
+        try:
+            response = await scheduled.task
+        except asyncio.CancelledError:
+            caller = asyncio.current_task()
+            if scheduled.stop_reason is None or (caller is not None and caller.cancelling()):
+                raise
+        else:
+            if scheduled.stop_reason is None:
+                return response
+        finally:
+            self._runs.discard(scheduled)
+        return PromptResponse(
+            session_id=request.session_id, content="", error=scheduled.stop_reason
+        )
 
+    async def _run_locked(
+        self,
+        request: PromptRequest,
+        progress_cb: ProgressCallback | None,
+        approval_cb: ApprovalCallback | None,
+        stream_cb: StreamChunkCallback | None,
+    ) -> PromptResponse:
         async with self._run_lock:
-            self.resume()
             await self._emit(progress_cb, request.session_id, "started", "Starting engine...")
             try:
                 config = await self._load_config()
@@ -177,25 +213,12 @@ class DumbCoreEngine:
                     key,
                 )
                 self._history.max_messages = config.history_limit
+                self._factory.set_tool_search_limit(config.tool_search_limit)
                 if self._undo is not None:
                     self._undo.max_entries = config.max_undo_entries
                 response = await self._run_agent(request, progress_cb, approval_cb, stream_cb)
-                if response is None:
-                    response = PromptResponse(
-                        session_id=request.session_id,
-                        content="",
-                        error=self._stop_reason,
-                    )
                 await self._emit(progress_cb, request.session_id, "completed", "Completed.")
                 return response
-            except asyncio.CancelledError:
-                if not self._stopped:
-                    raise
-                return PromptResponse(
-                    session_id=request.session_id,
-                    content="",
-                    error=self._stop_reason,
-                )
             except Exception as exc:
                 await self._emit(progress_cb, request.session_id, "failed", str(exc))
                 return PromptResponse(
@@ -222,11 +245,9 @@ class DumbCoreEngine:
         progress_cb: ProgressCallback | None,
         approval_cb: ApprovalCallback | None,
         stream_cb: StreamChunkCallback | None,
-    ) -> PromptResponse | None:
+    ) -> PromptResponse:
         agent = self._factory.agent
         assert agent is not None
-        if self._stopped:
-            return None
 
         deps = EngineDeps(
             session_id=request.session_id,
@@ -235,28 +256,23 @@ class DumbCoreEngine:
             memory=self._memory,
             undo=self._undo,
         )
-        self._run_task = asyncio.current_task()
-        try:
-            async with agent.run_stream(
-                request.text,
-                deps=deps,
-                message_history=self._history.get(request.session_id) or None,
-            ) as stream:
-                async for delta in stream.stream_text(delta=True):
-                    if delta:
-                        await self._emit_stream_chunk(stream_cb, request.session_id, delta)
-                output = await stream.get_output()
-                self._history.record(request.session_id, list(stream.all_messages()))
-                return build_prompt_response(request.session_id, stream, output=output)
-        finally:
-            self._run_task = None
+
+        async def emit_delta(delta: str) -> None:
+            await self._emit_stream_chunk(stream_cb, request.session_id, delta)
+
+        result = await agent.run(
+            request.text,
+            deps=deps,
+            message_history=self._history.get(request.session_id) or None,
+            event_stream_handler=TextStreamForwarder(emit_delta),
+        )
+        self._history.record(request.session_id, list(result.all_messages()))
+        return build_prompt_response(request.session_id, result)
 
     def stop(self, reason: str = "Stopped by user") -> None:
-        self._stopped = True
-        self._stop_reason = reason
-        task = self._run_task
-        if task is not None and not task.done():
-            task.cancel()
-
-    def resume(self) -> None:
-        self._stopped = False
+        """Cancel the active run and every run still waiting for its turn."""
+        for scheduled in self._runs:
+            # Cancel only once, so a repeated Stop cannot interrupt process cleanup.
+            if scheduled.stop_reason is None and not scheduled.task.done():
+                scheduled.stop_reason = reason
+                scheduled.task.cancel()

@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 from pathlib import Path
@@ -13,16 +14,18 @@ from PySide6.QtCore import (
     Slot,
 )
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQml import QQmlApplicationEngine, QQmlError
 
 from dumb_ui.facades_for_qml.chat_facade import ChatFacade
 from dumb_ui.facades_for_qml.core_facade import CoreFacade
+from dumb_ui.facades_for_qml.screens_facade import ScreensFacade
 from dumb_ui.facades_for_qml.settings_facade import SettingsFacade
 from dumb_ui.facades_for_qml.system_facade import SystemFacade
 from dumb_ui.facades_for_qml.topbar_facade import TopBarFacade
 from dumb_ui.facades_for_qml.undo_facade import UndoFacade
 
 I18N_DIR = Path(__file__).parent / "frontend" / "i18n"
+logger = logging.getLogger(__name__)
 
 
 def _layer_shell_available() -> bool:
@@ -115,9 +118,20 @@ def _load_entry_qml(engine: QQmlApplicationEngine, use_layer_shell: bool) -> boo
         for sys_qml in (Path("/usr/lib/qt6/qml"), Path("/usr/lib64/qt6/qml")):
             if sys_qml.is_dir():
                 engine.addImportPath(str(sys_qml))
+        load_errors: list[str] = []
+
+        def collect_errors(warnings: list[QQmlError]) -> None:
+            load_errors.extend(warning.toString() for warning in warnings)
+
+        engine.warnings.connect(collect_errors)
         engine.load(QUrl.fromLocalFile(str(qml_dir / "ShellMain.qml")))
+        engine.warnings.disconnect(collect_errors)
         if engine.rootObjects():
             return True
+        logger.error(
+            "ShellMain.qml failed to load, falling back to main.qml: %s",
+            "; ".join(load_errors),
+        )
     engine.load(QUrl.fromLocalFile(str(qml_dir / "main.qml")))
     return bool(engine.rootObjects())
 
@@ -149,12 +163,14 @@ def set_facades(
     )
     topbar_facade = TopBarFacade(parent=app)
     undo_facade = UndoFacade(parent=app)
+    screens_facade = ScreensFacade(app, parent=app)
     engine.rootContext().setContextProperty("sysFacade", sys_facade)
     engine.rootContext().setContextProperty("chatFacade", chat_facade)
     engine.rootContext().setContextProperty("coreFacade", core_facade)
     engine.rootContext().setContextProperty("settingsFacade", settings_facade)
     engine.rootContext().setContextProperty("topBarFacade", topbar_facade)
     engine.rootContext().setContextProperty("undoFacade", undo_facade)
+    engine.rootContext().setContextProperty("screensFacade", screens_facade)
 
 
 if __name__ == "__main__":

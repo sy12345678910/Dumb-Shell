@@ -232,6 +232,14 @@
         <translation>Número de mensajes guardados en contexto</translation>
     </message>
     <message>
+        <source>Tools per search</source>
+        <translation>Herramientas por búsqueda</translation>
+    </message>
+    <message>
+        <source>How many tools the model receives from one tool search</source>
+        <translation>Cuántas herramientas recibe el modelo en cada búsqueda</translation>
+    </message>
+    <message>
         <source>D-Bus timeout</source>
         <translation>Tiempo de espera D-Bus</translation>
     </message>

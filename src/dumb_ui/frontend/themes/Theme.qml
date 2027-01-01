@@ -6,6 +6,7 @@ QtObject {
     property real fontScale: 1.0
     property string fontFamily: "System Default"
     readonly property string resolvedFontFamily: fontFamily === "System Default" ? "" : fontFamily
+    readonly property int panelHeight: 44
 
     property color bg: isDark ? "#0D1117" : "#F3F4F6"
     property color surface: isDark ? "#161B22" : "#FFFFFF"

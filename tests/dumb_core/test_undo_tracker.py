@@ -60,8 +60,7 @@ async def test_capture_commit_and_eviction() -> None:
 @pytest.mark.asyncio
 async def test_delete_file_dry_run_skips_snapshot() -> None:
     tracker = UndoTracker(db_client=_StubDb(), system_client=_StubSystem())  # type: ignore[arg-type]
-    snap = await tracker.capture_before("delete_file", {"path": "/tmp/foo", "dry_run": True})
-    assert snap is None
+    assert not tracker.needs_snapshot("delete_file", {"path": "/tmp/foo", "dry_run": True})
 
 
 @pytest.mark.asyncio

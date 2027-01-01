@@ -7,9 +7,11 @@ from pathlib import Path
 from typing import NamedTuple
 
 from pydantic_ai import Agent, ModelSettings, RunContext
+from pydantic_ai.capabilities import ToolSearch
 from pydantic_ai.models import Model
 
 from dumb_core.long_term_memory import LongTermMemory
+from dumb_core.model_probe import ModelProbe
 from dumb_core.providers import build_model, list_all_models
 from dumb_core.undo_tracker import UndoTracker
 from shared.dynamic_types import JsonObject
@@ -106,6 +108,7 @@ _AGENT_INSTRUCTIONS = (
     "You are the assistant of a lightweight Linux desktop shell. "
     "Use the provided tools to inspect the system and perform actions. "
     "Some actions require user approval before execution. "
+    "Tools are hidden until found: search for them with short English keywords. "
     "Answer concisely in the user's language."
 )
 
@@ -125,10 +128,13 @@ class AgentFactory:
         model_name: str,
         provider: str,
         temperature: float = 0.7,
+        tool_search_limit: int = 5,
     ) -> None:
         self._model_name = model_name
         self._provider = provider
         self._temperature = temperature
+        self._tool_search_limit = tool_search_limit
+        self._probe = ModelProbe()
         self._api_key = ""
         self._base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
         self._tools: list[Callable[..., object]] = []
@@ -145,6 +151,14 @@ class AgentFactory:
                 continue
             known.add(tool.__name__)
             self._tools.append(tool)
+        if self._agent is not None:
+            self._agent = self._build_agent()
+
+    def set_tool_search_limit(self, limit: int) -> None:
+        """Cap how many tools one tool search reveals to the model."""
+        if limit == self._tool_search_limit:
+            return
+        self._tool_search_limit = limit
         if self._agent is not None:
             self._agent = self._build_agent()
 
@@ -177,7 +191,7 @@ class AgentFactory:
 
     async def list_models(self, api_provider: str = "", api_key: str = "") -> list[str]:
         """Return local Ollama models plus live models for the configured API key."""
-        return await list_all_models(self._base_url, api_provider, api_key)
+        return await list_all_models(self._base_url, api_provider, api_key, self._probe)
 
     def _resolve_model(self) -> Model | str:
         return build_model(self._provider, self._model_name, self._api_key, self._base_url)
@@ -189,5 +203,9 @@ class AgentFactory:
             instructions=[_AGENT_INSTRUCTIONS, _memory_instructions],
             deps_type=EngineDeps,
             tools=self._tools,
+            # "keywords" searches locally, so `max_results` applies to every provider.
+            capabilities=[
+                ToolSearch(strategy="keywords", tools="all", max_results=self._tool_search_limit)
+            ],
             model_settings=ModelSettings(temperature=self._temperature, thinking=False),
         )

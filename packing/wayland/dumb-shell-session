@@ -4,6 +4,7 @@ set -euo pipefail
 export PATH="${XDG_BIN_HOME:-$HOME/.local/bin}:$PATH"
 export XDG_SESSION_TYPE=wayland
 export DUMB_SHELL_MODE=1
+export PYTHONPATH="@REPO_SRC@${PYTHONPATH:+:$PYTHONPATH}"
 
 COMPOSITOR=""
 for candidate in Hyprland sway niri kwin_wayland; do
@@ -28,7 +29,7 @@ esac
 if [[ "$COMPOSITOR" == "kwin_wayland" ]]; then
     systemctl --user import-environment PATH XDG_SESSION_TYPE XDG_CURRENT_DESKTOP DUMB_SHELL_MODE || true
     systemctl --user start dumb_db.service dumb_system.service dumb_core.service || true
-    exec kwin_wayland --exit-with-session "dumb-ui"
+    exec kwin_wayland --exit-with-session "/usr/bin/python3 -m dumb_ui.ui_endpoint"
 fi
 
 (

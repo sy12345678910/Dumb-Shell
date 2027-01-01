@@ -1,13 +1,11 @@
 """Registry of AI providers, live model discovery, and Pydantic AI model builders."""
 
 import asyncio
-import json
 import logging
-import urllib.parse
-import urllib.request
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+import httpx
 from pydantic_ai.models import Model
 from pydantic_ai.models.anthropic import AnthropicModel
 from pydantic_ai.models.google import GoogleModel
@@ -17,29 +15,44 @@ from pydantic_ai.providers.google import GoogleProvider
 from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 
+from dumb_core.model_probe import (
+    ANTHROPIC_API_URL,
+    GOOGLE_API_URL,
+    OPENAI_API_URL,
+    ModelProbe,
+    anthropic_headers,
+    google_headers,
+    openai_headers,
+)
 from shared.dynamic_types import JsonObject
 
 logger = logging.getLogger(__name__)
 
-_REQUEST_TIMEOUT = 5
+_REQUEST_TIMEOUT = 10
 
 
-def _fetch_json(url: str, headers: dict[str, str] | None = None) -> JsonObject:
-    req = urllib.request.Request(url, headers=headers or {})
-    with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
-        data = json.loads(response.read())
+async def _fetch_json(
+    client: httpx.AsyncClient, url: str, headers: dict[str, str] | None = None
+) -> JsonObject:
+    response = await client.get(url, headers=headers)
+    response.raise_for_status()
+    data = response.json()
     return data if isinstance(data, dict) else {}
 
 
-def _list_ollama(base_url: str, _api_key: str) -> list[str]:
-    data = _fetch_json(f"{base_url}/api/tags")
-    models = data.get("models", [])
-    return [str(m["name"]) for m in models if isinstance(m, dict) and m.get("name")]
+def _names(data: JsonObject, list_key: str, name_key: str) -> list[str]:
+    items = data.get(list_key, [])
+    return [str(m[name_key]) for m in items if isinstance(m, dict) and m.get(name_key)]
 
 
-def _list_google(_base_url: str, api_key: str) -> list[str]:
-    query = urllib.parse.urlencode({"key": api_key})
-    data = _fetch_json(f"https://generativelanguage.googleapis.com/v1beta/models?{query}")
+async def _list_ollama(client: httpx.AsyncClient, base_url: str, _api_key: str) -> list[str]:
+    return _names(await _fetch_json(client, f"{base_url}/api/tags"), "models", "name")
+
+
+async def _list_google(client: httpx.AsyncClient, _base_url: str, api_key: str) -> list[str]:
+    data = await _fetch_json(
+        client, f"{GOOGLE_API_URL}/models?pageSize=1000", headers=google_headers(api_key)
+    )
     names: list[str] = []
     for item in data.get("models", []):
         if not isinstance(item, dict):
@@ -51,25 +64,16 @@ def _list_google(_base_url: str, api_key: str) -> list[str]:
     return names
 
 
-def _list_openai(_base_url: str, api_key: str) -> list[str]:
-    data = _fetch_json(
-        "https://api.openai.com/v1/models",
-        headers={"Authorization": f"Bearer {api_key}"},
-    )
-    items = data.get("data", [])
-    return sorted(str(m["id"]) for m in items if isinstance(m, dict) and m.get("id"))
+async def _list_openai(client: httpx.AsyncClient, _base_url: str, api_key: str) -> list[str]:
+    data = await _fetch_json(client, f"{OPENAI_API_URL}/models", headers=openai_headers(api_key))
+    return sorted(_names(data, "data", "id"))
 
 
-def _list_anthropic(_base_url: str, api_key: str) -> list[str]:
-    data = _fetch_json(
-        "https://api.anthropic.com/v1/models",
-        headers={
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-        },
+async def _list_anthropic(client: httpx.AsyncClient, _base_url: str, api_key: str) -> list[str]:
+    data = await _fetch_json(
+        client, f"{ANTHROPIC_API_URL}/models?limit=1000", headers=anthropic_headers(api_key)
     )
-    items = data.get("data", [])
-    return [str(m["id"]) for m in items if isinstance(m, dict) and m.get("id")]
+    return _names(data, "data", "id")
 
 
 @dataclass(frozen=True)
@@ -78,7 +82,7 @@ class ProviderSpec:
 
     name: str
     requires_key: bool
-    fetcher: Callable[[str, str], list[str]]
+    fetcher: Callable[[httpx.AsyncClient, str, str], Awaitable[list[str]]]
 
 
 PROVIDERS: dict[str, ProviderSpec] = {
@@ -123,26 +127,29 @@ def build_model(
     return f"{provider}:{model_name}"
 
 
-async def list_provider_models(provider: str, ollama_base_url: str, api_key: str) -> list[str]:
-    """Fetch live models for a single provider, prefixed with `'provider:'`."""
+async def list_provider_models(
+    provider: str, ollama_base_url: str, api_key: str, probe: ModelProbe
+) -> list[str]:
+    """Fetch the working models of a single provider, prefixed with `'provider:'`."""
     spec = PROVIDERS.get(provider)
     if spec is None or (spec.requires_key and not api_key):
         return []
     try:
-        names = await asyncio.to_thread(spec.fetcher, ollama_base_url, api_key)
-    except Exception:
+        async with httpx.AsyncClient(timeout=_REQUEST_TIMEOUT) as client:
+            names = await spec.fetcher(client, ollama_base_url, api_key)
+            names = await probe.filter_working(client, provider, names, ollama_base_url, api_key)
+    except (httpx.HTTPError, ValueError):
         logger.warning("Failed to list models for provider %s", provider, exc_info=True)
         return []
     return [f"{provider}:{name}" for name in names]
 
 
-async def list_all_models(ollama_base_url: str, api_provider: str, api_key: str) -> list[str]:
-    """Return local Ollama models plus live models for the configured API key."""
-    tasks = [list_provider_models("ollama", ollama_base_url, "")]
+async def list_all_models(
+    ollama_base_url: str, api_provider: str, api_key: str, probe: ModelProbe
+) -> list[str]:
+    """Return working local Ollama models plus those available to the configured API key."""
+    tasks = [list_provider_models("ollama", ollama_base_url, "", probe)]
     if api_provider and api_provider != "ollama" and api_key:
-        tasks.append(list_provider_models(api_provider, ollama_base_url, api_key))
+        tasks.append(list_provider_models(api_provider, ollama_base_url, api_key, probe))
     results = await asyncio.gather(*tasks)
-    merged: list[str] = []
-    for batch in results:
-        merged.extend(batch)
-    return merged
+    return [name for batch in results for name in batch]

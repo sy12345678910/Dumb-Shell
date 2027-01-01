@@ -232,6 +232,14 @@
         <translation>Кількість повідомлень, що зберігаються в контексті</translation>
     </message>
     <message>
+        <source>Tools per search</source>
+        <translation>Тулів за один пошук</translation>
+    </message>
+    <message>
+        <source>How many tools the model receives from one tool search</source>
+        <translation>Скільки тулів модель отримує за один пошук</translation>
+    </message>
+    <message>
         <source>D-Bus timeout</source>
         <translation>Таймаут D-Bus</translation>
     </message>

@@ -100,6 +100,14 @@ class SettingsSchema(BaseModel):
         description="Maximum number of agent action snapshots kept for undo",
         json_schema_extra={"category": "ai", "control": "spinbox", "order": 4},
     )
+    tool_search_limit: int = Field(
+        default=5,
+        ge=1,
+        le=20,
+        title="Tools per search",
+        description="How many tools the model receives from one tool search",
+        json_schema_extra={"category": "ai", "control": "spinbox", "order": 7},
+    )
     api_provider: str = Field(
         default="google-gla",
         title="API provider",

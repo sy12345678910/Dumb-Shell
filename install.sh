@@ -30,6 +30,10 @@ ARCH_PACKAGES=(
     qt6-wayland
     qt6-svg
     layer-shell-qt
+    python-pyside6
+    python-pydantic
+    python-dbus-fast
+    python-aiosqlite
     xdg-desktop-portal
     adwaita-icon-theme
     noto-fonts
@@ -79,6 +83,11 @@ mkdir -p "$LOCAL_BIN" "$CONFIG_DIR" "$SYSTEMD_USER_DIR" \
     "${XDG_DATA_HOME:-$HOME/.local/share}/dumb_shell"
 uv tool install --force "$REPO_DIR"
 
+# dumb-ui runs on system Python (see dumb_ui.service): its PySide6 must be present.
+if ! /usr/bin/python3 -c "import PySide6, pydantic, dbus_fast, aiosqlite" 2>/dev/null; then
+    warn "/usr/bin/python3 не бачить PySide6/pydantic/dbus_fast/aiosqlite — shell-режим не запуститься."
+fi
+
 if [[ ":$PATH:" != *":$LOCAL_BIN:"* ]]; then
     warn "$LOCAL_BIN відсутній у \$PATH — додайте його у ~/.profile або ~/.bashrc."
 fi
@@ -90,7 +99,7 @@ for svc in "${SERVICES[@]}"; do
         echo "Помилка: файл $src не знайдено." >&2
         exit 1
     fi
-    install -Dm644 "$src" "$SYSTEMD_USER_DIR/$svc"
+    sed "s|@REPO_SRC@|$REPO_DIR/src|g" "$src" >"$SYSTEMD_USER_DIR/$svc"
 done
 
 systemctl --user daemon-reload
@@ -121,7 +130,8 @@ if [[ "$CONFIGURE_WM" == true ]]; then
 fi
 
 log "Встановлення враппера сесії..."
-install -Dm755 "$PKG_DIR/wayland/dumb-shell-session" "$SESSION_WRAPPER"
+sed "s|@REPO_SRC@|$REPO_DIR/src|g" "$PKG_DIR/wayland/dumb-shell-session" >"$SESSION_WRAPPER"
+chmod 755 "$SESSION_WRAPPER"
 
 if [[ "$INSTALL_DM" == true ]]; then
     log "Реєстрація сесії у менеджері входу ($DESKTOP_ENTRY)..."
