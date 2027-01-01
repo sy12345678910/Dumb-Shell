@@ -7,6 +7,3 @@ Type=simple
 ExecStart=%h/.local/bin/dumb-db
 Restart=on-failure
 RestartSec=2
-
-[Install]
-WantedBy=graphical-session.target

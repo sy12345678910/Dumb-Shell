@@ -103,9 +103,12 @@ for svc in "${SERVICES[@]}"; do
 done
 
 systemctl --user daemon-reload
-systemctl --user enable "${SERVICES[@]}"
-systemctl --user start dumb_db.service dumb_core.service dumb_system.service 2>/dev/null || \
-    warn "Демони стартують при наступному вході в графічну сесію."
+# The units are never enabled: that would start the shell in every graphical session.
+# The session wrapper and the WM configs start them. Earlier installs did enable them.
+systemctl --user disable "${SERVICES[@]}" 2>/dev/null || true
+# Picks up the new version where the shell is already running, and starts nothing elsewhere.
+systemctl --user try-restart "${SERVICES[@]}" 2>/dev/null || \
+    warn "Не вдалося перезапустити сервіси: перезайдіть у сесію Dumb Shell."
 
 if [[ "$CONFIGURE_WM" == true ]]; then
     if command -v Hyprland >/dev/null 2>&1; then
