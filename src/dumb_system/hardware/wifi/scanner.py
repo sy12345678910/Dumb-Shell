@@ -3,8 +3,7 @@
 import asyncio
 import logging
 
-from dumb_system.hardware import _proc
-from dumb_system.hardware.wifi.methods import get_saved_ssids
+from dumb_system.hardware.wifi.methods import get_saved_ssids, query_nmcli
 from dumb_system.hardware.wifi.nmcli import parse_scan_output
 from shared.system_schemas import WifiScanResult
 
@@ -21,7 +20,7 @@ class WifiScanner:
             if rescan:
                 args += ["--rescan", "yes"]
             try:
-                code, out, _err = await _proc.run("nmcli", *args, timeout=10.0)
+                code, out, _err = await query_nmcli(*args, timeout=10.0)
             except (OSError, TimeoutError):
                 logger.exception("Failed to scan Wi-Fi networks")
                 return WifiScanResult()

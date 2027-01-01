@@ -2,11 +2,25 @@
 
 import asyncio
 import logging
+import re
 
 from dumb_system.hardware import _proc
-from dumb_system.hardware.wifi.methods import get_saved_ssids
+from dumb_system.hardware.wifi.methods import find_profile_uuid, get_saved_ssids
 
 logger = logging.getLogger(__name__)
+
+_HEX_PSK = re.compile(r"[0-9a-fA-F]{64}")
+
+
+def _is_usable_psk(password: str) -> bool:
+    """Whether `password` is a WPA key that `nmcli connection edit` takes unchanged.
+
+    The editor reads one command per line and strips the value, and it exits with 0
+    even when it cannot save the value, so this has to be checked up front.
+    """
+    if password != password.strip() or not password.isprintable():
+        return False
+    return 8 <= len(password.encode()) <= 63 or _HEX_PSK.fullmatch(password) is not None
 
 
 class WifiActions:
@@ -16,9 +30,7 @@ class WifiActions:
     async def connect(self, ssid: str, password: str = "") -> bool:
         async with self._lock:
             if password:
-                # `--ask` (a global nmcli option) makes nmcli read the secret from
-                # stdin, keeping it out of the argument list visible to `ps`.
-                return await self._run("--ask", "dev", "wifi", "connect", ssid, secret=password)
+                return await self._connect_with_password(ssid, password)
             if ssid in await get_saved_ssids():
                 return await self._run("con", "up", ssid)
             return await self._run("dev", "wifi", "connect", ssid)
@@ -31,9 +43,48 @@ class WifiActions:
         async with self._lock:
             return await self._run("radio", "wifi", "on" if enabled else "off")
 
-    async def _run(self, *args: str, secret: str | None = None) -> bool:
-        stdin = f"{secret}\n".encode() if secret is not None else None
+    async def _connect_with_password(self, ssid: str, password: str) -> bool:
+        if not _is_usable_psk(password):
+            logger.error("Unusable Wi-Fi password for %s: wrong length or characters", ssid)
+            return False
+        uuid, created = await self._ensure_profile(ssid)
+        if uuid is None:
+            logger.error("No Wi-Fi profile for %s", ssid)
+            return False
+
+        # The editor reads stdin without a TTY, which keeps the secret out of the
+        # argument list visible to `ps`.
+        script = f"set wifi-sec.key-mgmt wpa-psk\nset wifi-sec.psk {password}\nsave\nquit\n"
+        ok = await self._run("con", "edit", "uuid", uuid, input_text=script) and (
+            await self._run("con", "up", "uuid", uuid)
+        )
+        if created:
+            if ok:
+                await self._run("con", "modify", "uuid", uuid, "connection.autoconnect", "yes")
+            else:
+                await self._run("con", "delete", "uuid", uuid)
+        return ok
+
+    async def _ensure_profile(self, ssid: str) -> tuple[str | None, bool]:
+        """UUID of the profile for `ssid`, created if missing, and whether it is new."""
         try:
+            if uuid := await find_profile_uuid(ssid):
+                return uuid, False
+            # Autoconnect stays off until the password is known to work.
+            if not await self._run(
+                *("con", "add", "type", "wifi", "con-name", ssid),
+                *("ifname", "*", "ssid", ssid, "connection.autoconnect", "no"),
+            ):
+                return None, False
+            return await find_profile_uuid(ssid), True
+        except (OSError, TimeoutError):
+            logger.exception("Failed to look up the Wi-Fi profile for %s", ssid)
+            return None, False
+
+    async def _run(self, *args: str, input_text: str | None = None) -> bool:
+        stdin = input_text.encode() if input_text is not None else None
+        try:
+            # Never log stdout: `con edit` echoes its input there, password included.
             code, _out, err = await _proc.run("nmcli", *args, timeout=30.0, input_data=stdin)
         except (OSError, TimeoutError):
             logger.exception("nmcli %s failed", " ".join(args))

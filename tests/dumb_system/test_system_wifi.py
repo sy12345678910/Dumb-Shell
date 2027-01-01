@@ -11,8 +11,17 @@ _SAVED_OUT = "HomeNet:802-11-wireless\n"
 
 @pytest.fixture
 def nmcli(monkeypatch):
-    """Fake `nmcli` with a mutable radio state; records every invocation."""
-    state = {"radio": "enabled", "calls": [], "stdin": []}
+    """Fake `nmcli` with mutable radio and profile state; records every invocation.
+
+    `con` verbs listed in `fail` exit with an error.
+    """
+    state = {
+        "radio": "enabled",
+        "calls": [],
+        "stdin": [],
+        "profiles": {"HomeNet": "uuid-home"},
+        "fail": set(),
+    }
 
     async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
         state["calls"].append(cmd)
@@ -24,8 +33,17 @@ def nmcli(monkeypatch):
             return 0, "", ""
         if "list" in cmd:
             return 0, _SCAN_OUT if state["radio"] == "enabled" else "", ""
+        if "NAME,UUID,TYPE" in cmd:
+            rows = state["profiles"].items()
+            return 0, "".join(f"{name}:{uuid}:802-11-wireless\n" for name, uuid in rows), ""
         if "show" in cmd:
             return 0, _SAVED_OUT, ""
+        if cmd[1] == "con" and cmd[2] in state["fail"]:
+            return 4, "", "Error: activation failed"
+        if cmd[1:3] == ("con", "add"):
+            state["profiles"][cmd[cmd.index("con-name") + 1]] = "uuid-new"
+        if cmd[1:3] == ("con", "edit"):
+            return 0, (kwargs.get("input_data") or b"").decode(), ""  # the editor echoes
         return 0, "", ""
 
     monkeypatch.setattr(_proc, "run", fake_run)
@@ -51,6 +69,33 @@ async def test_refresh_populates_typed_status(nmcli) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("lc_all", ["", "uk_UA.UTF-8"])
+async def test_scan_finds_active_network_under_translated_locale(monkeypatch, lc_all) -> None:
+    monkeypatch.setenv("LANG", "uk_UA.UTF-8")
+    monkeypatch.setenv("LC_ALL", lc_all)
+    scan_envs: list[dict[str, str]] = []
+
+    async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
+        env = kwargs.get("env", {})
+        if "list" in cmd:
+            scan_envs.append(env)
+            english = env.get("LC_MESSAGES") == "C" and not env.get("LC_ALL")
+            return 0, f"{'yes' if english else 'так'}:HomeNet:88:WPA2\n", ""
+        return 0, "enabled\n" if "radio" in cmd else "", ""
+
+    monkeypatch.setattr(_proc, "run", fake_run)
+    service = WifiService(lambda _s: None)
+
+    await service.refresh(rescan=False)
+
+    assert service.status.scan.active_ssid == "HomeNet"
+    assert service.status.scan.signal_strength == 88
+    if lc_all:  # the character set chosen through LC_ALL must survive
+        assert scan_envs[0]["LC_CTYPE"] == lc_all
+    await service.aclose()
+
+
+@pytest.mark.asyncio
 async def test_connect_saved_network_uses_con_up(nmcli) -> None:
     service = WifiService(lambda _s: None)
 
@@ -60,15 +105,98 @@ async def test_connect_saved_network_uses_con_up(nmcli) -> None:
     await service.aclose()
 
 
+def _changes(nmcli) -> list[tuple[str, ...]]:
+    """The `nmcli con ...` calls that change or activate a profile."""
+    return [c[2:] for c in nmcli["calls"] if c[1] == "con" and "show" not in c]
+
+
 @pytest.mark.asyncio
-async def test_connect_with_password_keeps_secret_out_of_argv(nmcli) -> None:
+async def test_connect_new_network_creates_profile_and_feeds_secret_on_stdin(nmcli) -> None:
     service = WifiService(lambda _s: None)
 
     assert await service.connect("NewNet", "s3cret-pass") is True
 
-    assert ("nmcli", "--ask", "dev", "wifi", "connect", "NewNet") in nmcli["calls"]
+    add = ("add", "type", "wifi", "con-name", "NewNet", "ifname", "*", "ssid", "NewNet")
+    assert _changes(nmcli) == [
+        (*add, "connection.autoconnect", "no"),
+        ("edit", "uuid", "uuid-new"),
+        ("up", "uuid", "uuid-new"),
+        ("modify", "uuid", "uuid-new", "connection.autoconnect", "yes"),
+    ]
+    assert (
+        b"set wifi-sec.key-mgmt wpa-psk\nset wifi-sec.psk s3cret-pass\nsave\nquit\n"
+        in nmcli["stdin"]
+    )
     assert all("s3cret-pass" not in arg for call in nmcli["calls"] for arg in call)
-    assert b"s3cret-pass\n" in nmcli["stdin"]
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+async def test_connect_existing_profile_is_updated_and_never_deleted(nmcli) -> None:
+    nmcli["fail"] = {"up"}
+    service = WifiService(lambda _s: None)
+
+    assert await service.connect("HomeNet", "wrong-pass") is False
+
+    assert _changes(nmcli) == [("edit", "uuid", "uuid-home"), ("up", "uuid", "uuid-home")]
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failing_step", ["edit", "up"])
+async def test_connect_removes_new_profile_on_failure(nmcli, caplog, failing_step) -> None:
+    nmcli["fail"] = {failing_step}
+    service = WifiService(lambda _s: None)
+
+    assert await service.connect("NewNet", "wrong-pass") is False
+
+    assert _changes(nmcli)[-1] == ("delete", "uuid", "uuid-new")
+    assert "wrong-pass" not in caplog.text
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "password",
+    ["short", "x" * 65, "z" * 64, " padded-pass", "padded-pass ", "pass-word\nquit", "pass\tword"],
+)
+async def test_connect_rejects_password_the_editor_would_mangle(nmcli, caplog, password) -> None:
+    service = WifiService(lambda _s: None)
+
+    assert await service.connect("NewNet", password) is False
+
+    assert _changes(nmcli) == []
+    assert password not in caplog.text
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("password", ["x" * 8, "x" * 63, "ab" * 32, "two  spaces \\ and $"])
+async def test_connect_accepts_valid_password(nmcli, password) -> None:
+    service = WifiService(lambda _s: None)
+
+    assert await service.connect("NewNet", password) is True
+
+    assert any(f"psk {password}\nsave".encode() in (data or b"") for data in nmcli["stdin"])
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+async def test_connect_changes_nothing_when_profiles_cannot_be_listed(monkeypatch) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
+        calls.append(cmd)
+        if "show" in cmd:
+            return 8, "", "Error: NetworkManager is not running."
+        return 0, "", ""
+
+    monkeypatch.setattr(_proc, "run", fake_run)
+    service = WifiService(lambda _s: None)
+
+    assert await service.connect("HomeNet", "s3cret-pass") is False
+
+    assert not [c for c in calls if {"add", "edit", "up", "delete"} & set(c)]
     await service.aclose()
 
 
@@ -80,7 +208,7 @@ async def test_connect_reports_failure_on_nonzero_exit(monkeypatch) -> None:
     monkeypatch.setattr(_proc, "run", fake_run)
     service = WifiService(lambda _s: None)
 
-    assert await service.connect("GoneNet", "pw") is False
+    assert await service.connect("GoneNet") is False
     await service.aclose()
 
 
