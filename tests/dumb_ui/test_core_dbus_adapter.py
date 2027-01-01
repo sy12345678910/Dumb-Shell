@@ -175,3 +175,13 @@ def test_invalid_payload_emits_error(adapter) -> None:
 
     requester.handlers["ApprovalRequested"]('{"session_id": 123}')
     assert len(errors) == 1
+
+
+def test_approval_closed_signal(adapter) -> None:
+    facade, requester = adapter
+    closed: list[str] = []
+    facade.approval_closed.connect(closed.append)
+
+    requester.handlers["ApprovalClosed"]("a1")
+
+    assert closed == ["a1"]

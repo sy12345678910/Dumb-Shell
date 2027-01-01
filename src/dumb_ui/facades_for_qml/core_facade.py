@@ -58,6 +58,7 @@ class CoreFacade(QObject):
         self._adapter.error_occurred.connect(self._on_error)
         self._adapter.approval_requested.connect(self._on_approval_requested)
         self._adapter.models_received.connect(self._on_models_received)
+        self._adapter.approval_closed.connect(self._on_approval_closed)
 
     @Property(bool, notify=runningChanged)
     def isRunning(self) -> bool:
@@ -196,6 +197,11 @@ class CoreFacade(QObject):
 
     def _on_models_received(self, models: list[str]) -> None:
         self._state.set_models(list(models))
+
+    def _on_approval_closed(self, action_id: str) -> None:
+        payload = self._state.pending_approval
+        if payload is not None and payload.action_id == action_id:
+            self._state.clear_approval()
 
     def _on_approval_requested(self, payload: ApprovalRequestPayload) -> None:
         self._state.set_pending_approval(payload)

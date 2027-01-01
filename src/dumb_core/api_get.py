@@ -86,6 +86,11 @@ class CoreDBusInterface(ServiceInterface):
         return payload_json
 
     @signal()
+    def ApprovalClosed(self, action_id: DBusStr) -> DBusStr:
+        """The request ended without an answer: it timed out or the run was stopped."""
+        return action_id
+
+    @signal()
     def StreamChunk(
         self, session_id: DBusStr, delta: DBusStr
     ) -> Annotated[tuple[str, str], DBusSignature("ss")]:
@@ -110,6 +115,9 @@ class CoreDBusInterface(ServiceInterface):
                 return ApprovalResult(approved=False, timed_out=True)
             finally:
                 self._pending_approvals.pop(payload.action_id, None)
+                # Both a timeout and a stopped run cancel the future.
+                if future.cancelled():
+                    self.ApprovalClosed(payload.action_id)
 
 
 class CoreDBusServer:

@@ -120,7 +120,8 @@ Separate daemon hosting `PydanticAI` and plugins. D-Bus interface
 `org.dumbshell.Core` at `/org/dumbshell/Core`.
 
 - Methods: `Ping`, `SendPrompt`, `Stop`, `ListModels`, `ResolveApproval`.
-- Signals: `Progress`, `ApprovalRequested`, `StreamChunk(session_id, delta)`.
+- Signals: `Progress`, `ApprovalRequested`, `ApprovalClosed(action_id)`,
+  `StreamChunk(session_id, delta)`.
 - `DumbCoreEngine` serializes runs with a single `_run_lock`: one prompt
   executes at a time; a concurrent `SendPrompt` waits for the active run
   (bounded by the D-Bus call timeout). This is intentional for the

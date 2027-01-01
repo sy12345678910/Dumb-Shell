@@ -29,8 +29,10 @@ src/dumb_core/
 ## D-Bus `org.dumbshell.Core` (`/org/dumbshell/Core`)
 
 - Methods: `Ping`, `SendPrompt`, `Stop`, `ListModels`, `ResolveApproval`.
-- Signals: `Progress`, `ApprovalRequested`, `StreamChunk(session_id, delta)`.
+- Signals: `Progress`, `ApprovalRequested`, `ApprovalClosed(action_id)`,
+  `StreamChunk(session_id, delta)`.
 - One approval is pending at a time; each waits 30 s, then is rejected as timed out.
+  `ApprovalClosed` tells the UI to drop a dialog that timed out or whose run was stopped.
 
 ## Engine
 

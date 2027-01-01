@@ -3,7 +3,12 @@ from PySide6.QtCore import QObject, Signal
 from dumb_ui.chat.message import MessagesListModel
 from dumb_ui.facades_for_qml.core_facade import CoreFacade
 from shared.chat_schemas import ChatMessageSchema
-from shared.ipc_schemas import ProgressPayload, PromptRequest, PromptResponse
+from shared.ipc_schemas import (
+    ApprovalRequestPayload,
+    ProgressPayload,
+    PromptRequest,
+    PromptResponse,
+)
 
 
 class _FakeCoreAdapter(QObject):
@@ -13,6 +18,7 @@ class _FakeCoreAdapter(QObject):
     prompt_completed = Signal(object)
     models_received = Signal(object)
     error_occurred = Signal(str)
+    approval_closed = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
@@ -154,3 +160,17 @@ def test_messages_model_and_core_facade_streaming() -> None:
     )
     assert model.rowCount() == 1
     assert model.data(model.index(0, 0), MessagesListModel.MessageIdRole) == 10
+
+
+def test_core_facade_drops_only_the_closed_approval() -> None:
+    adapter = _FakeCoreAdapter()
+    facade = CoreFacade(adapter=adapter)
+    adapter.approval_requested.emit(
+        ApprovalRequestPayload(session_id="s1", action_id="a2", action_name="shell")
+    )
+
+    adapter.approval_closed.emit("a1")
+    assert facade.hasPendingApproval
+
+    adapter.approval_closed.emit("a2")
+    assert not facade.hasPendingApproval

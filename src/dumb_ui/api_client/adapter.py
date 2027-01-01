@@ -16,6 +16,7 @@ from shared.ipc_schemas import (
 class CoreDBusAdapter(QObject):
     progress = Signal(object)
     approval_requested = Signal(object)
+    approval_closed = Signal(str)
     stream_chunk = Signal(str, str)
     prompt_completed = Signal(object)
     models_received = Signal(object)
@@ -41,6 +42,7 @@ class CoreDBusAdapter(QObject):
             "ApprovalRequested",
             lambda raw: self._parse_and_emit(ApprovalRequestPayload, raw, self.approval_requested),
         )
+        self._requester.subscribe("ApprovalClosed", self.approval_closed.emit)
         self._requester.subscribe_args("StreamChunk", self._on_stream_chunk)
 
     def stop(self, reason: str = "Stopped by user") -> None:
