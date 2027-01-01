@@ -10,6 +10,7 @@ class ChatFacade(QObject):
     busyChanged = Signal()
     errorChanged = Signal()
     chatCreateFailed = Signal()
+    olderMessagesLoaded = Signal(int)
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -20,6 +21,7 @@ class ChatFacade(QObject):
         self._chat.busyChanged.connect(self.busyChanged)
         self._chat.errorChanged.connect(self.errorChanged)
         self._chat.chatCreateFailed.connect(self.chatCreateFailed)
+        self._chat.olderMessagesLoaded.connect(self.olderMessagesLoaded)
 
     @Property(QObject, notify=sessionsChanged)
     def sessionsModel(self) -> QObject:
@@ -48,6 +50,22 @@ class ChatFacade(QObject):
     @Property(int, notify=sessionsChanged)
     def sessionsCount(self) -> int:
         return self._chat.sessions_count
+
+    @Property(bool, notify=sessionsChanged)
+    def hasMoreSessions(self) -> bool:
+        return self._chat.has_more_sessions
+
+    @Property(bool, notify=messagesChanged)
+    def hasOlderMessages(self) -> bool:
+        return self._chat.has_older_messages
+
+    @Slot()
+    def loadMoreSessions(self) -> None:
+        self._chat.load_more_sessions()
+
+    @Slot()
+    def loadOlderMessages(self) -> None:
+        self._chat.load_older_messages()
 
     @Slot()
     def refreshSessions(self) -> None:

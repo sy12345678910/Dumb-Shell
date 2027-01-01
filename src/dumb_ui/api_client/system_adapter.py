@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 
 from pydantic import BaseModel, ValidationError
 from PySide6.QtCore import QObject, Signal
@@ -163,8 +164,17 @@ class SystemDBusAdapter(QObject):
     def focus_window(self, window_id: str) -> None:
         self._call("FocusWindow", window_id)
 
-    def move_window_to_workspace(self, window_id: str, workspace_id: int) -> None:
-        self._call("MoveWindowToWorkspace", window_id, int(workspace_id))
+    def move_window_to_workspace(
+        self,
+        window_id: str,
+        workspace_id: int,
+        on_done: Callable[[bool], None] | None = None,
+    ) -> None:
+        args = (window_id, int(workspace_id))
+        if on_done is None:
+            self._call("MoveWindowToWorkspace", *args)
+        else:
+            self._call_for_result("MoveWindowToWorkspace", *args, on_done=on_done)
 
     def toggle_fullscreen(self, window_id: str = "") -> None:
         self._call("ToggleFullscreen", window_id)
@@ -172,8 +182,8 @@ class SystemDBusAdapter(QObject):
     def close_window(self, window_id: str) -> None:
         self._call("CloseWindow", window_id)
 
-    def restore_snapshot(self, restore_payload: dict[str, object]) -> None:
-        self._call("RestoreSnapshot", json.dumps(restore_payload, ensure_ascii=False))
+    def restore_snapshot(self, entry_id: str, on_done: Callable[[bool], None]) -> None:
+        self._call_for_result("RestoreSnapshot", entry_id, on_done=on_done)
 
     def delete_snapshot_blob(self, entry_id: str) -> None:
         self._call("DeleteSnapshotBlob", entry_id)
@@ -202,6 +212,17 @@ class SystemDBusAdapter(QObject):
             *args,
             on_ok=lambda _raw: None,
             on_err=self.error_occurred.emit,
+        )
+
+    def _call_for_result(self, method: str, *args: object, on_done: Callable[[bool], None]) -> None:
+        """Report whether a boolean D-Bus method succeeded; a failed call counts as `False`."""
+
+        def on_error(error: str) -> None:
+            self.error_occurred.emit(error)
+            on_done(False)
+
+        self._requester.call_async(
+            method, *args, on_ok=lambda raw: on_done(raw == "True"), on_err=on_error
         )
 
     def _parse_and_emit(

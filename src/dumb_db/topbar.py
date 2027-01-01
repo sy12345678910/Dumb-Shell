@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 
@@ -5,7 +6,10 @@ from pydantic import TypeAdapter, ValidationError
 
 from shared.top_bar_schema import TopBarLayoutSchema, ZoneName
 
+logger = logging.getLogger(__name__)
+
 TOP_BAR_FILE_NAME = "TopBar.json"
+TOP_BAR_BACKUP_SUFFIX = ".bak"
 DEFAULT_CONFIG_ROOT = Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser()
 
 _zone_adapter = TypeAdapter(ZoneName)
@@ -30,11 +34,14 @@ class TopBarRepository:
         tmp_path.write_text(payload_json, encoding="utf-8")
         os.replace(tmp_path, self._path)
 
-    def delete(self) -> bool:
-        if not self._path.is_file():
-            return False
-        self._path.unlink()
-        return True
+    def preserve_corrupt(self) -> Path:
+        """Move the current file aside as `TopBar.json.bak` and return the backup path.
+
+        An earlier backup, if any, is replaced.
+        """
+        backup = self._path.with_name(self._path.name + TOP_BAR_BACKUP_SUFFIX)
+        os.replace(self._path, backup)
+        return backup
 
 
 class TopBarStorageFacade:
@@ -52,6 +59,8 @@ class TopBarStorageFacade:
         try:
             return TopBarLayoutSchema.model_validate_json(raw)
         except ValidationError:
+            backup = self._repository.preserve_corrupt()
+            logger.exception("Invalid TopBar layout; moved the corrupt file to %s", backup)
             return None
 
     async def load_layout(self) -> TopBarLayoutSchema:

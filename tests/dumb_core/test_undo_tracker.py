@@ -25,14 +25,9 @@ class _StubSystem:
         self.captured: list[tuple[str, str]] = []
         self.deleted_blobs: list[str] = []
 
-    async def capture_snapshot(self, path: str, entry_id: str) -> dict:
+    async def capture_snapshot(self, path: str, entry_id: str) -> bool:
         self.captured.append((path, entry_id))
-        return {
-            "kind": "file",
-            "path": path,
-            "existed_before": True,
-            "blob_path": f"/blobs/{entry_id}/backup",
-        }
+        return True
 
     async def get_windows(self) -> list:
         return [SimpleNamespace(id="w1", workspace_id=2)]
@@ -54,6 +49,8 @@ async def test_capture_commit_and_eviction() -> None:
 
     assert db.max_seen == 5
     assert db.entries[0].reversible is True
+    assert db.entries[0].restore_payload == {"kind": "file"}
+    assert system.captured == [("/tmp/foo", db.entries[0].id)]
     assert system.deleted_blobs == ["old-1"]
 
 
@@ -77,3 +74,17 @@ async def test_move_window_and_audit_log() -> None:
 
     await tracker.record_audit("run_shell_command", "rm -rf /tmp/x")
     assert db.entries[0].reversible is False
+
+
+@pytest.mark.asyncio
+async def test_discard_deletes_only_file_snapshots() -> None:
+    system = _StubSystem()
+    tracker = UndoTracker(db_client=_StubDb(), system_client=system)  # type: ignore[arg-type]
+    file_snap = await tracker.capture_before("write_file", {"path": "/tmp/new"})
+    move_snap = await tracker.capture_before("move_window_to_workspace", {"window_id": "w1"})
+    assert file_snap is not None and move_snap is not None
+
+    await tracker.discard(move_snap)
+    await tracker.discard(file_snap)
+
+    assert system.deleted_blobs == [file_snap.entry_id]

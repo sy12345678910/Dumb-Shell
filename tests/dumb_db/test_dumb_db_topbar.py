@@ -1,4 +1,5 @@
 import json
+import logging
 
 import pytest
 from dbus_fast.service import ServiceInterface
@@ -15,7 +16,7 @@ def _method(interface: DbInterface, name: str):
     raise AssertionError(f"D-Bus method {name!r} not found")
 
 
-def test_repository_save_load_delete(tmp_path):
+def test_repository_save_load(tmp_path):
     repo = TopBarRepository(tmp_path)
     payload = TopBarLayoutSchema().model_dump_json()
 
@@ -23,9 +24,6 @@ def test_repository_save_load_delete(tmp_path):
     repo.save(payload)
     assert repo.load() == payload
     assert (tmp_path / "dumb_shell" / "TopBar.json").is_file()
-    assert repo.delete() is True
-    assert repo.load() is None
-    assert repo.delete() is False
 
 
 @pytest.mark.asyncio
@@ -46,6 +44,22 @@ async def test_facade_returns_none_for_corrupt_file(tmp_path):
     corrupt.write_text("{broken", encoding="utf-8")
 
     assert await storage.get_layout() is None
+
+
+@pytest.mark.asyncio
+async def test_load_layout_preserves_corrupt_file_before_writing_defaults(tmp_path, caplog):
+    corrupt = tmp_path / "dumb_shell" / "TopBar.json"
+    corrupt.parent.mkdir(parents=True)
+    corrupt.write_text("{broken", encoding="utf-8")
+    storage = TopBarStorageFacade(tmp_path)
+
+    with caplog.at_level(logging.ERROR):
+        layout = await storage.load_layout()
+
+    assert layout == TopBarLayoutSchema()
+    assert (corrupt.parent / "TopBar.json.bak").read_text(encoding="utf-8") == "{broken"
+    assert TopBarLayoutSchema.model_validate_json(corrupt.read_text(encoding="utf-8")) == layout
+    assert any(r.levelno == logging.ERROR for r in caplog.records)
 
 
 @pytest.mark.asyncio

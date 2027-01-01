@@ -81,9 +81,20 @@ class BrightnessController:
                 target = self._pending_value
                 self._pending_value = None
                 try:
-                    await _proc.run("brightnessctl", "-q", "set", f"{target}%", timeout=3.0)
+                    code, _out, err = await _proc.run(
+                        "brightnessctl", "-q", "set", f"{target}%", timeout=3.0
+                    )
                 except (OSError, TimeoutError):
                     logger.exception("Failed to set brightness to %s%%", target)
+                    ok = False
+                    continue
+                if code != 0:
+                    logger.error(
+                        "brightnessctl exited with %s setting %s%%: %s",
+                        code,
+                        target,
+                        err.strip(),
+                    )
                     ok = False
         if ok:
             self._schedule_refresh()

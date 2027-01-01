@@ -115,7 +115,7 @@ class _RecordingStorage:
         self.created_titles: list[str | None] = []
         self._messages: dict[str, list[ChatMessageSchema]] = {}
 
-    async def list_chats(self) -> list[ChatSessionSchema]:
+    async def list_chats(self, limit: int | None = None) -> list[ChatSessionSchema]:
         return [_session("s1"), _session("s2", "Другий")]
 
     async def get_chat(self, session_id: str) -> ChatSessionSchema | None:
@@ -133,7 +133,9 @@ class _RecordingStorage:
     async def delete_chat(self, session_id: str) -> bool:
         return session_id == "s1"
 
-    async def get_messages(self, session_id: str) -> list[ChatMessageSchema]:
+    async def get_messages(
+        self, session_id: str, limit: int | None = None
+    ) -> list[ChatMessageSchema]:
         return list(self._messages.get(session_id, []))
 
     async def add_message(self, message: ChatMessageSchema) -> ChatMessageSchema:
@@ -146,8 +148,8 @@ async def test_session_service_operations() -> None:
     service = ChatSessionService()
     storage = _RecordingStorage()
 
-    sessions = await service.list_sessions(storage)  # type: ignore[arg-type]
-    assert [s.session_id for s in sessions] == ["s1", "s2"]
+    page = await service.list_sessions(storage, 50)  # type: ignore[arg-type]
+    assert [s.session_id for s in page.items] == ["s1", "s2"]
 
     assert await service.get_session(storage, "s1") is not None  # type: ignore[arg-type]
     assert await service.get_session(storage, "missing") is None  # type: ignore[arg-type]
@@ -159,9 +161,9 @@ async def test_session_service_operations() -> None:
 
     deleted, remaining = await service.delete_session(storage, "s1")  # type: ignore[arg-type]
     assert deleted is True
-    assert len(remaining) == 2
+    assert len(remaining.items) == 2
 
-    service.apply_sessions(sessions)
+    service.apply_sessions(page)
     assert service.sessions_count == 2
     assert service.model.rowCount() == 2
 
@@ -179,9 +181,9 @@ async def test_message_service_operations() -> None:
     service = ChatMessageService()
 
     added = await service.add_user_message(_RecordingStorage(), "s1", "  текст  ")  # type: ignore[arg-type]
-    assert len(added) == 1
-    assert added[0].role == "user"
-    assert added[0].content == "  текст  "
+    assert len(added.items) == 1
+    assert added.items[0].role == "user"
+    assert added.items[0].content == "  текст  "
 
     service.apply_messages(added)
     assert service.model.rowCount() == 1

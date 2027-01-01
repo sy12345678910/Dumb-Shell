@@ -2,8 +2,9 @@ from PySide6.QtCore import QObject, Signal
 
 from dumb_db.client import DumbDbClient
 from dumb_ui.async_runner import AsyncOperationRunner
-from dumb_ui.chat.message import ChatMessageService, MessagesListModel
-from dumb_ui.chat.session import ChatSessionService, SessionsListModel
+from dumb_ui.chat.message import MESSAGE_PAGE_SIZE, ChatMessageService, MessagesListModel
+from dumb_ui.chat.page import Page
+from dumb_ui.chat.session import SESSION_PAGE_SIZE, ChatSessionService, SessionsListModel
 from shared.chat_schemas import ChatMessageSchema, ChatSessionSchema
 
 
@@ -16,6 +17,7 @@ class ChatService(QObject):
     busyChanged = Signal()
     errorChanged = Signal()
     chatCreateFailed = Signal()
+    olderMessagesLoaded = Signal(int)
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -47,6 +49,14 @@ class ChatService(QObject):
         return self._sessions.sessions_count
 
     @property
+    def has_more_sessions(self) -> bool:
+        return self._sessions.has_more
+
+    @property
+    def has_older_messages(self) -> bool:
+        return self._messages.has_more
+
+    @property
     def busy(self) -> bool:
         return self._runner.busy
 
@@ -55,12 +65,38 @@ class ChatService(QObject):
         return self._runner.error_text
 
     def refresh_sessions(self) -> None:
-        async def operation(storage: DumbDbClient) -> list[ChatSessionSchema]:
-            return await self._sessions.list_sessions(storage)
+        self._load_sessions(self._sessions.limit)
 
-        def on_success(sessions: list[ChatSessionSchema]) -> None:
+    def load_more_sessions(self) -> None:
+        if self._sessions.has_more:
+            self._load_sessions(self._sessions.limit + SESSION_PAGE_SIZE)
+
+    def _load_sessions(self, limit: int) -> None:
+        async def operation(storage: DumbDbClient) -> Page[ChatSessionSchema]:
+            return await self._sessions.list_sessions(storage, limit)
+
+        def on_success(sessions: Page[ChatSessionSchema]) -> None:
             self._sessions.apply_sessions(sessions)
             self.sessionsChanged.emit()
+
+        self._runner.submit(operation, on_success)
+
+    def load_older_messages(self) -> None:
+        session_id = self._sessions.selected_session_id
+        if not session_id or not self._messages.has_more:
+            return
+        limit = self._messages.limit + MESSAGE_PAGE_SIZE
+
+        async def operation(storage: DumbDbClient) -> Page[ChatMessageSchema]:
+            return await self._messages.load_messages(storage, session_id, limit)
+
+        def on_success(messages: Page[ChatMessageSchema]) -> None:
+            if self._sessions.selected_session_id != session_id:
+                return
+            shown = self._messages.model.rowCount()
+            self._messages.apply_messages(messages)
+            self.messagesChanged.emit()
+            self.olderMessagesLoaded.emit(len(messages.items) - shown)
 
         self._runner.submit(operation, on_success)
 
@@ -70,13 +106,13 @@ class ChatService(QObject):
 
         async def operation(
             storage: DumbDbClient,
-        ) -> tuple[ChatSessionSchema | None, list[ChatMessageSchema]]:
+        ) -> tuple[ChatSessionSchema | None, Page[ChatMessageSchema]]:
             session = await self._sessions.get_session(storage, session_id)
-            messages = await self._messages.load_messages(storage, session_id)
+            messages = await self._messages.load_messages(storage, session_id, MESSAGE_PAGE_SIZE)
             return session, messages
 
         def on_success(
-            result: tuple[ChatSessionSchema | None, list[ChatMessageSchema]],
+            result: tuple[ChatSessionSchema | None, Page[ChatMessageSchema]],
         ) -> None:
             session, messages = result
             if session is None:
@@ -93,17 +129,20 @@ class ChatService(QObject):
         content = text.strip()
         if not content:
             return
+        sessions_limit = self._sessions.limit
 
         async def operation(
             storage: DumbDbClient,
-        ) -> tuple[str, str, list[ChatMessageSchema], list[ChatSessionSchema]]:
+        ) -> tuple[str, str, Page[ChatMessageSchema], Page[ChatSessionSchema]]:
             session_id, title = await self._sessions.create_session(storage, content[:80])
-            messages = await self._messages.add_user_message(storage, session_id, content)
-            sessions = await self._sessions.list_sessions(storage)
+            messages = await self._messages.add_user_message(
+                storage, session_id, content, MESSAGE_PAGE_SIZE
+            )
+            sessions = await self._sessions.list_sessions(storage, sessions_limit)
             return session_id, title, messages, sessions
 
         def on_success(
-            result: tuple[str, str, list[ChatMessageSchema], list[ChatSessionSchema]],
+            result: tuple[str, str, Page[ChatMessageSchema], Page[ChatSessionSchema]],
         ) -> None:
             session_id, title, messages, sessions = result
             self._sessions.select(session_id, title)
@@ -123,16 +162,21 @@ class ChatService(QObject):
         session_id = self._sessions.selected_session_id
         if not content or not session_id:
             return
+        sessions_limit = self._sessions.limit
+        # One more than shown, so the new message does not push the oldest one out.
+        messages_limit = max(MESSAGE_PAGE_SIZE, self._messages.model.rowCount() + 1)
 
         async def operation(
             storage: DumbDbClient,
-        ) -> tuple[list[ChatMessageSchema], list[ChatSessionSchema]]:
-            messages = await self._messages.add_user_message(storage, session_id, content)
-            sessions = await self._sessions.list_sessions(storage)
+        ) -> tuple[Page[ChatMessageSchema], Page[ChatSessionSchema]]:
+            messages = await self._messages.add_user_message(
+                storage, session_id, content, messages_limit
+            )
+            sessions = await self._sessions.list_sessions(storage, sessions_limit)
             return messages, sessions
 
         def on_success(
-            result: tuple[list[ChatMessageSchema], list[ChatSessionSchema]],
+            result: tuple[Page[ChatMessageSchema], Page[ChatSessionSchema]],
         ) -> None:
             messages, sessions = result
             self._sessions.apply_sessions(sessions)
@@ -151,22 +195,26 @@ class ChatService(QObject):
     ) -> None:
         if not session_id or not content:
             return
+        sessions_limit = self._sessions.limit
+        # The streaming bubble, if any, is already counted in the rows.
+        messages_limit = max(MESSAGE_PAGE_SIZE, self._messages.model.rowCount() + 1)
 
         async def operation(
             storage: DumbDbClient,
-        ) -> tuple[list[ChatMessageSchema], list[ChatSessionSchema]]:
-            messages = await self._messages.add_assistant_message(
-                storage,
-                session_id,
-                content,
-                model_name,
-                actions_json,
+        ) -> tuple[Page[ChatMessageSchema], Page[ChatSessionSchema]]:
+            message = ChatMessageSchema(
+                session_id=session_id,
+                role="assistant",
+                content=content,
+                model_name=model_name,
+                actions_json=actions_json,
             )
-            sessions = await self._sessions.list_sessions(storage)
+            messages = await self._messages.add_assistant_message(storage, message, messages_limit)
+            sessions = await self._sessions.list_sessions(storage, sessions_limit)
             return messages, sessions
 
         def on_success(
-            result: tuple[list[ChatMessageSchema], list[ChatSessionSchema]],
+            result: tuple[Page[ChatMessageSchema], Page[ChatSessionSchema]],
         ) -> None:
             messages, sessions = result
             self._sessions.apply_sessions(sessions)
@@ -201,10 +249,10 @@ class ChatService(QObject):
 
         async def operation(
             storage: DumbDbClient,
-        ) -> tuple[bool, list[ChatSessionSchema]]:
+        ) -> tuple[bool, Page[ChatSessionSchema]]:
             return await self._sessions.delete_session(storage, session_id)
 
-        def on_success(result: tuple[bool, list[ChatSessionSchema]]) -> None:
+        def on_success(result: tuple[bool, Page[ChatSessionSchema]]) -> None:
             deleted, sessions = result
             if not deleted:
                 return

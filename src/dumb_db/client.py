@@ -88,8 +88,10 @@ class DumbDbClient:
             return None
         return ChatSessionSchema.model_validate_json(raw)
 
-    async def list_chats(self) -> list[ChatSessionSchema]:
-        raw = await self._call("ListChats", "", [])
+    async def list_chats(
+        self, limit: int | None = None, offset: int = 0
+    ) -> list[ChatSessionSchema]:
+        raw = await self._call("ListChats", "ii", [-1 if limit is None else limit, offset])
         return _SESSION_LIST.validate_json(raw)
 
     async def update_chat(
@@ -108,8 +110,11 @@ class DumbDbClient:
         raw = await self._call("AddMessage", "s", [message.model_dump_json()])
         return ChatMessageSchema.model_validate_json(raw)
 
-    async def get_messages(self, session_id: str) -> list[ChatMessageSchema]:
-        raw = await self._call("GetMessages", "s", [session_id])
+    async def get_messages(
+        self, session_id: str, limit: int | None = None, offset: int = 0
+    ) -> list[ChatMessageSchema]:
+        wire_limit = -1 if limit is None else limit
+        raw = await self._call("GetMessages", "sii", [session_id, wire_limit, offset])
         return _MESSAGE_LIST.validate_json(raw)
 
     async def delete_chat(self, session_id: str) -> bool:

@@ -119,6 +119,8 @@ class NiriAdapter(BaseWmAdapter):
 
     async def toggle_fullscreen(self, window_id: str | None = None) -> bool:
         wid = parse_window_id(window_id) if window_id else None
+        if window_id and wid is None:
+            return False
         return await self._action({"FullscreenWindow": {"id": wid}})
 
     async def close_window(self, window_id: str) -> bool:
@@ -131,13 +133,10 @@ class NiriAdapter(BaseWmAdapter):
         path = _socket_path()
         if not path:
             return
-        try:
-            async with contextlib.aclosing(
-                self._stream_socket_lines(path, b'"EventStream"\n')
-            ) as stream:
-                async for line in stream:
-                    event = parse_event(line)
-                    if event is not None:
-                        await self._dispatch_event(callback, event)
-        except OSError:
-            pass
+        async with contextlib.aclosing(
+            self._stream_socket_lines(path, b'"EventStream"\n')
+        ) as stream:
+            async for line in stream:
+                event = parse_event(line)
+                if event is not None:
+                    await self._dispatch_event(callback, event)

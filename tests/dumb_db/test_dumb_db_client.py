@@ -5,6 +5,7 @@ import pytest
 from dumb_db.chat_db.storage import ChatStorageFacade
 from dumb_db.client import DumbDbClient
 from dumb_db.dbus_api import DbInterface, DbServer
+from shared.chat_schemas import ChatMessageSchema
 from shared.settings_schemas import SettingsSchema
 
 _HAS_SESSION_BUS = bool(os.environ.get("DBUS_SESSION_BUS_ADDRESS"))
@@ -67,6 +68,16 @@ async def test_client_chat_roundtrip(tmp_path):
             assert session_id
             assert await client.chat_exists(session_id)
             assert await client.get_chat(session_id) is not None
+            for content in ("one", "two", "three"):
+                await client.add_message(
+                    ChatMessageSchema(session_id=session_id, role="user", content=content)
+                )
+            await client.create_chat("s2")
+            assert [c.session_id for c in await client.list_chats()] == ["s2", "s1"]
+            assert [c.session_id for c in await client.list_chats(limit=1, offset=1)] == ["s1"]
+            assert len(await client.get_messages(session_id)) == 3
+            page = await client.get_messages(session_id, limit=1, offset=1)
+            assert [m.content for m in page] == ["two"]
             assert await client.delete_chat(session_id)
             assert not await client.chat_exists(session_id)
     finally:

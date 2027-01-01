@@ -76,6 +76,9 @@ A new method needs a matching one in `client.py`.
 | `niri.py` | `$NIRI_SOCKET` JSON lines and event stream |
 | `kwin.py` | `/VirtualDesktopManager` + scripting bridge (`kwin_bridge.py`, `kwin_scripts/`) |
 
+- Window ids are checked before any command is built: digits (Sway, i3, Niri), UUID with or
+  without braces (KWin), `0x` hex address (Hyprland). Only an empty id means the active
+  window (`ToggleFullscreen`).
 - Payload parsing belongs in `wm/parsers/` as pure functions.
 - `icons.py` resolves `app_id` to an icon file path; results are cached per process.
 
@@ -84,3 +87,4 @@ A new method needs a matching one in `client.py`.
 - Backups in `$XDG_DATA_HOME/dumb_shell/undo_blobs/<entry_id>/backup`.
 - `entry_id` is validated against `[A-Za-z0-9_-]+`.
 - A file that did not exist before is deleted on restore.
+- A folder is restored over anything that cannot be removed first.

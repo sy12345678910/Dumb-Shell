@@ -11,8 +11,8 @@ from dumb_core.undo_tracker import UndoTracker
 
 
 class _System:
-    async def capture_snapshot(self, path: str, entry_id: str) -> dict:
-        return {"kind": "file", "path": path, "existed_before": True, "blob_path": "/b"}
+    async def capture_snapshot(self, path: str, entry_id: str) -> bool:
+        return True
 
     async def delete_snapshot_blob(self, entry_id: str) -> bool:
         return True

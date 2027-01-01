@@ -161,7 +161,8 @@ async def test_niri_adapter_missing_socket_returns_empty(monkeypatch, tmp_path) 
     assert await adapter.get_active_window() is None
     assert await adapter.switch_workspace(1) is False
     assert await adapter.focus_window("abc") is False
-    await adapter.listen_events(lambda event: None)
+    with pytest.raises(OSError):
+        await adapter.listen_events(lambda event: None)
 
 
 @pytest.mark.asyncio
@@ -184,3 +185,17 @@ async def test_niri_adapter_listen_events(niri_env) -> None:
 
     assert [e.event_type for e in received] == ["workspace", "window"]
     assert received[1].window_id == "5"
+
+
+@pytest.mark.asyncio
+async def test_niri_fullscreen_invalid_id_does_not_target_active(monkeypatch) -> None:
+    adapter = NiriAdapter()
+    actions: list[dict] = []
+
+    async def record(action: dict) -> bool:
+        actions.append(action)
+        return True
+
+    monkeypatch.setattr(adapter, "_action", record)
+    assert await adapter.toggle_fullscreen("abc") is False
+    assert actions == []

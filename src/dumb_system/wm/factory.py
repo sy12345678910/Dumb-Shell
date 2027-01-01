@@ -1,7 +1,7 @@
 """Detect the running compositor and lazily instantiate its adapter.
 
-Only Wayland compositors with a real IPC backend are supported
-(hyprland, sway/i3, niri). Anything else yields `NullWmAdapter`.
+Only compositors with a real IPC backend are supported
+(hyprland, sway/i3, niri, KWin). Anything else yields `NullWmAdapter`.
 """
 
 import importlib

@@ -18,8 +18,12 @@ _FILE_UNDO_TOOLS = frozenset({"delete_file", "write_file", "edit_file"})
 @dataclass(frozen=True)
 class PendingSnapshot:
     entry_id: str
-    blob_path: str | None
     restore_payload: JsonObject
+
+    @property
+    def has_file_backup(self) -> bool:
+        """Whether dumb-system holds a snapshot under `entry_id`."""
+        return self.restore_payload.get("kind") == "file"
 
 
 def _absolute_path(path: str) -> str:
@@ -54,12 +58,7 @@ class UndoTracker:
             return None
         if not payload:
             return None
-        blob = payload.get("blob_path")
-        return PendingSnapshot(
-            entry_id=entry_id,
-            blob_path=str(blob) if isinstance(blob, str) else None,
-            restore_payload=payload,
-        )
+        return PendingSnapshot(entry_id=entry_id, restore_payload=payload)
 
     async def _build_payload(
         self, tool_name: str, kwargs: JsonObject, entry_id: str
@@ -76,7 +75,10 @@ class UndoTracker:
         path = kwargs.get("path")
         if not isinstance(path, str) or not path:
             return None
-        return await self._system.capture_snapshot(_absolute_path(path), entry_id)
+        if not await self._system.capture_snapshot(_absolute_path(path), entry_id):
+            return None
+        # dumb-system keeps the paths itself; restoring needs only the entry id.
+        return {"kind": "file"}
 
     async def _capture_wm_move_payload(self, kwargs: JsonObject) -> JsonObject | None:
         window_id = str(kwargs.get("window_id") or "")
@@ -102,7 +104,6 @@ class UndoTracker:
             tool_name=tool_name,
             summary=summary,
             reversible=True,
-            blob_path=snapshot.blob_path,
             restore_payload=snapshot.restore_payload,
         )
         await self._store_and_prune(entry)
@@ -117,7 +118,7 @@ class UndoTracker:
         await self._store_and_prune(entry)
 
     async def discard(self, snapshot: PendingSnapshot) -> None:
-        if not snapshot.blob_path:
+        if not snapshot.has_file_backup:
             return
         try:
             await self._system.delete_snapshot_blob(snapshot.entry_id)

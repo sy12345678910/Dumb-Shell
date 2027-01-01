@@ -6,6 +6,8 @@ from dumb_system.wm.kwin import KwinAdapter
 
 _DESKTOPS = [(0, "uuid-1", "1"), (1, "uuid-2", "web")]
 _CURRENT = "uuid-1"
+_WIN_1 = "{11111111-2222-3333-4444-555555555555}"
+_WIN_2 = "66666666-7777-8888-9999-aaaaaaaaaaaa"
 
 
 class FakeBridge:
@@ -49,7 +51,7 @@ def fake_kwin():
     adapter._bridge = FakeBridge(
         windows=[
             {
-                "id": "win-1",
+                "id": _WIN_1,
                 "app_id": "firefox",
                 "title": "Mozilla",
                 "desktop_id": "uuid-2",
@@ -57,7 +59,7 @@ def fake_kwin():
                 "is_fullscreen": False,
             },
             {
-                "id": "win-2",
+                "id": _WIN_2,
                 "app_id": "alacritty",
                 "title": "term",
                 "desktop_id": "uuid-1",
@@ -66,7 +68,7 @@ def fake_kwin():
             },
         ],
         active={
-            "id": "win-1",
+            "id": _WIN_1,
             "app_id": "firefox",
             "title": "Mozilla",
             "desktop_id": "uuid-2",
@@ -80,7 +82,7 @@ def fake_kwin():
 @pytest.mark.asyncio
 async def test_get_windows_maps_desktop_uuid_to_workspace_id(fake_kwin) -> None:
     windows = await fake_kwin.get_windows()
-    assert [w.id for w in windows] == ["win-1", "win-2"]
+    assert [w.id for w in windows] == [_WIN_1, _WIN_2]
     assert windows[0].workspace_id == 2
     assert windows[0].app_id == "firefox"
     assert windows[0].is_focused is True
@@ -93,7 +95,7 @@ async def test_get_windows_maps_desktop_uuid_to_workspace_id(fake_kwin) -> None:
 async def test_get_active_window(fake_kwin) -> None:
     window = await fake_kwin.get_active_window()
     assert window is not None
-    assert window.id == "win-1"
+    assert window.id == _WIN_1
     assert window.workspace_id == 2
     assert fake_kwin._bridge.scripts[-1][0] == "active_window.js"
 
@@ -117,34 +119,47 @@ async def test_switch_workspace_uses_desktop_uuid(fake_kwin) -> None:
 
 @pytest.mark.asyncio
 async def test_focus_window_runs_action_script(fake_kwin) -> None:
-    assert await fake_kwin.focus_window("win-1") is True
+    assert await fake_kwin.focus_window(_WIN_1) is True
     name, vars_ = fake_kwin._bridge.scripts[-1]
     assert name == "window_action.js"
-    assert vars_ == {"wid": "win-1", "op": "focus", "arg": ""}
+    assert vars_ == {"wid": _WIN_1, "op": "focus", "arg": ""}
 
 
 @pytest.mark.asyncio
 async def test_move_window_to_workspace_passes_desktop_uuid(fake_kwin) -> None:
-    assert await fake_kwin.move_window_to_workspace("win-2", 2) is True
+    assert await fake_kwin.move_window_to_workspace(_WIN_2, 2) is True
     _, vars_ = fake_kwin._bridge.scripts[-1]
-    assert vars_ == {"wid": "win-2", "op": "move", "arg": "uuid-2"}
-    assert await fake_kwin.move_window_to_workspace("win-2", 9) is False
+    assert vars_ == {"wid": _WIN_2, "op": "move", "arg": "uuid-2"}
+    assert await fake_kwin.move_window_to_workspace(_WIN_2, 9) is False
 
 
 @pytest.mark.asyncio
 async def test_fullscreen_and_close(fake_kwin) -> None:
-    assert await fake_kwin.toggle_fullscreen("win-2") is True
+    assert await fake_kwin.toggle_fullscreen(_WIN_2) is True
     assert fake_kwin._bridge.scripts[-1][1]["op"] == "fullscreen"
-    assert fake_kwin._bridge.scripts[-1][1]["wid"] == "win-2"
+    assert fake_kwin._bridge.scripts[-1][1]["wid"] == _WIN_2
 
     assert await fake_kwin.toggle_fullscreen() is True
     assert fake_kwin._bridge.scripts[-1][1]["wid"] == ""
 
-    assert await fake_kwin.close_window("win-1") is True
+    assert await fake_kwin.close_window(_WIN_1) is True
     assert fake_kwin._bridge.scripts[-1][1]["op"] == "close"
 
 
 @pytest.mark.asyncio
 async def test_action_failure_returns_false(fake_kwin) -> None:
     fake_kwin._bridge.action_result = None
-    assert await fake_kwin.close_window("win-1") is False
+    assert await fake_kwin.close_window(_WIN_1) is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "window_id", ["win-1", '"; workspace.activeWindow.closeWindow(); "', f"{_WIN_2}\n", "{bad}"]
+)
+async def test_invalid_window_id_runs_no_script(fake_kwin, window_id) -> None:
+    assert await fake_kwin.focus_window(window_id) is False
+    assert await fake_kwin.move_window_to_workspace(window_id, 2) is False
+    assert await fake_kwin.toggle_fullscreen(window_id) is False
+    assert await fake_kwin.close_window(window_id) is False
+    assert fake_kwin._bridge.scripts == []
+    assert fake_kwin._bridge.calls == []

@@ -4,6 +4,7 @@ import pytest
 from dbus_fast.service import ServiceInterface
 
 from dumb_system.dbus_api import SystemInterface
+from dumb_system.undo import UndoBlobStorage
 from fake_system import StubSystemManager
 from shared.system_schemas import AudioStateSchema
 
@@ -121,3 +122,24 @@ async def test_interface_wires_manager_callbacks(env) -> None:
 
     await interface.aclose()
     assert manager.closed is True
+
+
+@pytest.mark.asyncio
+async def test_snapshot_methods_take_an_entry_id(env, tmp_path) -> None:
+    interface, manager = env
+    manager.undo = UndoBlobStorage(tmp_path / "blobs")
+    target = tmp_path / "a.txt"
+    target.write_text("original")
+    capture = _get_dbus_method(interface, "CaptureSnapshot")
+    restore = _get_dbus_method(interface, "RestoreSnapshot")
+    delete = _get_dbus_method(interface, "DeleteSnapshotBlob")
+
+    assert await capture(interface, str(target), "entry") is True
+    target.write_text("changed")
+    # A payload naming a path, as the old contract sent, selects nothing.
+    assert await restore(interface, '{"kind": "file", "path": "' + str(target) + '"}') is False
+    assert target.read_text() == "changed"
+    assert await restore(interface, "entry") is True
+    assert target.read_text() == "original"
+    assert await delete(interface, "entry") is True
+    assert await delete(interface, "../escape") is False

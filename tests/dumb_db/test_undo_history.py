@@ -18,8 +18,7 @@ async def test_undo_add_prune_mark_and_clear(tmp_path) -> None:
             tool_name="delete_file",
             summary="Delete a",
             reversible=True,
-            blob_path="/tmp/e1",
-            restore_payload={"kind": "file", "path": "/tmp/a", "existed_before": True},
+            restore_payload={"kind": "file"},
         )
         e2 = UndoEntrySchema(
             id="e2",
@@ -39,11 +38,11 @@ async def test_undo_add_prune_mark_and_clear(tmp_path) -> None:
 
         assert await storage.add_undo_entry(e1, max_entries=2) == []
         assert await storage.add_undo_entry(e2, max_entries=2) == []
-        evicted = await storage.add_undo_entry(e3, max_entries=2)
-        assert evicted == ["e1"]
+        # Two reversible entries and one audit entry: nothing exceeds its own limit.
+        assert await storage.add_undo_entry(e3, max_entries=2) == []
 
         entries = await storage.list_undo_entries(limit=10)
-        assert [e.id for e in entries] == ["e3", "e2"]
+        assert [e.id for e in entries] == ["e3", "e2", "e1"]
         assert entries[0].reversible is True
         assert entries[0].is_reverted is False
 
@@ -53,5 +52,27 @@ async def test_undo_add_prune_mark_and_clear(tmp_path) -> None:
         assert entries[0].is_reverted is True
 
         deleted = await storage.clear_undo_history()
-        assert set(deleted) == {"e2", "e3"}
+        assert set(deleted) == {"e1", "e2", "e3"}
         assert await storage.list_undo_entries(limit=10) == []
+
+
+@pytest.mark.asyncio
+async def test_undo_limit_counts_audit_entries_separately(tmp_path) -> None:
+    base = datetime(2026, 1, 1, tzinfo=UTC)
+    async with ChatStorageFacade(tmp_path / "chat.db") as storage:
+        evicted: list[str] = []
+        for index, (entry_id, reversible) in enumerate(
+            [("r1", True), ("r2", True), ("a1", False), ("a2", False), ("a3", False)]
+        ):
+            entry = UndoEntrySchema(
+                id=entry_id,
+                created_at=base + timedelta(seconds=index),
+                tool_name="tool",
+                summary=entry_id,
+                reversible=reversible,
+            )
+            evicted += await storage.add_undo_entry(entry, max_entries=2)
+
+        assert evicted == ["a1"]
+        entries = await storage.list_undo_entries(limit=10)
+        assert [e.id for e in entries] == ["a3", "a2", "r2", "r1"]

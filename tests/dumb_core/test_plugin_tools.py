@@ -149,13 +149,13 @@ async def test_system_tool_approval_injects_user_input():
     assert result == {"password": "hunter2"}
 
 
-async def test_system_tool_does_not_overwrite_provided_secret():
+async def test_system_tool_replaces_model_supplied_secret():
     def approve(action, args, session_id):
-        return ApprovalResult(approved=True, user_input="other")
+        return ApprovalResult(approved=True, user_input="typed-by-user")
 
     tool = system_tool(approval=True)(_pw_tool)
-    result = await tool(_ctx(approval=approve), password="orig")
-    assert result == {"password": "orig"}
+    result = await tool(_ctx(approval=approve), password="guessed-by-model")
+    assert result == {"password": "typed-by-user"}
 
 
 async def test_system_tool_no_approval_callback_rejects():

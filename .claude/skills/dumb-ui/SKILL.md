@@ -44,13 +44,16 @@ Facades stay thin: state, formatting and logic live in separate service modules.
 - Hardware and agent calls go through QtDBus adapters, not through the runner.
 - `CoreDBusAdapter` timeout is 120 s, updated from the `dbus_timeout_seconds` setting.
 - `SystemFacade` caches the last state from signals; WM events trigger a refresh debounced by 150 ms.
-- `UndoFacade.revert` restores only `file` and `wm_move` payloads.
+- `UndoFacade.revert` restores only `file` and `wm_move` payloads, and marks an entry reverted
+  only after `dumb-system` reports success.
 
 ## Chat flow
 
 - `ChatView.qml` wires `PromptBox` → `chatFacade` → `coreFacade.sendPrompt`.
 - A new chat is created first; the prompt is sent on `selectedSessionChanged`.
 - The UI persists both user and assistant messages; `dumb-core` does not.
+- Chats (50) and messages (100) are shown a page at a time; "load more" grows the window and
+  reloads it, so new messages cannot shift page boundaries.
 - Stream chunks go into a temporary bubble, discarded if the run fails.
 
 ## Shell mode

@@ -37,9 +37,12 @@ class FakeDbClient:
     async def ping(self) -> bool:
         return True
 
-    async def list_chats(self) -> list[ChatSessionSchema]:
+    async def list_chats(
+        self, limit: int | None = None, offset: int = 0
+    ) -> list[ChatSessionSchema]:
         self._maybe_fail()
-        return sorted(self.chats.values(), key=lambda c: c.updated_at)
+        newest_first = sorted(self.chats.values(), key=lambda c: c.updated_at, reverse=True)
+        return newest_first[offset:][:limit]
 
     async def get_chat(self, session_id: str) -> ChatSessionSchema | None:
         self._maybe_fail()
@@ -64,9 +67,12 @@ class FakeDbClient:
         self.messages.setdefault(message.session_id, []).append(stored)
         return stored
 
-    async def get_messages(self, session_id: str) -> list[ChatMessageSchema]:
+    async def get_messages(
+        self, session_id: str, limit: int | None = None, offset: int = 0
+    ) -> list[ChatMessageSchema]:
         self._maybe_fail()
-        return list(self.messages.get(session_id, []))
+        newest_first = self.messages.get(session_id, [])[::-1]
+        return newest_first[offset:][:limit][::-1]
 
     async def delete_chat(self, session_id: str) -> bool:
         self._maybe_fail()

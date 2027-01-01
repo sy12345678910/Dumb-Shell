@@ -53,3 +53,15 @@ async def test_set_runs_brightnessctl_and_emits_change(backlight, monkeypatch) -
     await asyncio.sleep(0.3)
     assert emitted[-1] == 80
     await controller.aclose()
+
+
+@pytest.mark.asyncio
+async def test_set_returns_false_on_nonzero_exit(backlight, monkeypatch) -> None:
+    async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
+        return 1, "", "brightnessctl: permission denied"
+
+    monkeypatch.setattr(_proc, "run", fake_run)
+    controller = BrightnessController(lambda _v: None)
+
+    assert await controller.set(60) is False
+    await controller.aclose()

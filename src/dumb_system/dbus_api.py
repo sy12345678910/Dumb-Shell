@@ -1,7 +1,9 @@
 import asyncio
 import json
+import logging
 from typing import Annotated
 
+from dbus_fast import NameFlag, RequestNameReply
 from dbus_fast.aio import MessageBus
 from dbus_fast.annotations import DBusSignature
 from dbus_fast.service import ServiceInterface, method, signal
@@ -14,6 +16,8 @@ from shared.dbus_service_names import (
 )
 from shared.system_schemas import AudioStateSchema, WifiStatusSchema
 from shared.wm_schemas import WmEventSchema
+
+logger = logging.getLogger(__name__)
 
 DBusStr = Annotated[str, DBusSignature("s")]
 DBusBool = Annotated[bool, DBusSignature("b")]
@@ -140,19 +144,12 @@ class SystemInterface(ServiceInterface):
         return await self._manager.wm.close_window(window_id)
 
     @method()
-    async def CaptureSnapshot(self, path: DBusStr, entry_id: DBusStr) -> DBusStr:
-        payload = await asyncio.to_thread(self._manager.undo.capture_file, path, entry_id)
-        return json.dumps(payload, ensure_ascii=False)
+    async def CaptureSnapshot(self, path: DBusStr, entry_id: DBusStr) -> DBusBool:
+        return await asyncio.to_thread(self._manager.undo.capture_file, path, entry_id)
 
     @method()
-    async def RestoreSnapshot(self, restore_payload_json: DBusStr) -> DBusBool:
-        try:
-            payload = json.loads(restore_payload_json)
-        except json.JSONDecodeError:
-            return False
-        if not isinstance(payload, dict):
-            return False
-        return await asyncio.to_thread(self._manager.undo.restore_file, payload)
+    async def RestoreSnapshot(self, entry_id: DBusStr) -> DBusBool:
+        return await asyncio.to_thread(self._manager.undo.restore_file, entry_id)
 
     @method()
     async def DeleteSnapshotBlob(self, entry_id: DBusStr) -> DBusBool:
@@ -216,7 +213,17 @@ class SystemServer:
         self._stop_event.clear()
         self._bus = await MessageBus().connect()
         self._bus.export(self.object_path, self.interface)
-        await self._bus.request_name(self.service_name)
+        # DO_NOT_QUEUE makes a taken name fail immediately instead of waiting in line.
+        reply = await self._bus.request_name(self.service_name, NameFlag.DO_NOT_QUEUE)
+        if reply is not RequestNameReply.PRIMARY_OWNER:
+            logger.error(
+                "D-Bus name %s is already owned by another process (reply: %s); exiting",
+                self.service_name,
+                reply.name,
+            )
+            self._bus.disconnect()
+            self._bus = None
+            raise SystemExit(1)
         await self.interface.start()
 
     async def stop(self) -> None:

@@ -1,10 +1,12 @@
 import asyncio
 import json
+import logging
 import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Annotated
 
+from dbus_fast import NameFlag, RequestNameReply
 from dbus_fast.aio import MessageBus
 from dbus_fast.annotations import DBusSignature
 from dbus_fast.service import ServiceInterface, method
@@ -24,6 +26,8 @@ from shared.memory_schemas import MemoryEntrySchema
 from shared.settings_schemas import SettingsSchema
 from shared.top_bar_schema import TopBarLayoutSchema, ZoneName
 from shared.undo_schemas import UndoEntrySchema
+
+logger = logging.getLogger(__name__)
 
 DBusStr = Annotated[str, DBusSignature("s")]
 DBusBool = Annotated[bool, DBusSignature("b")]
@@ -109,9 +113,10 @@ class DbInterface(ServiceInterface):
         return session.model_dump_json() if session is not None else ""
 
     @method()
-    async def ListChats(self) -> DBusStr:
+    async def ListChats(self, limit: DBusInt, offset: DBusInt) -> DBusStr:
+        """A negative `limit` means no limit."""
         async with self._db_lock, self._chat_storage() as storage:
-            sessions = await storage.list_chats()
+            sessions = await storage.list_chats(limit, offset)
         return _SESSION_LIST.dump_json(sessions).decode()
 
     @method()
@@ -130,9 +135,10 @@ class DbInterface(ServiceInterface):
         return saved.model_dump_json()
 
     @method()
-    async def GetMessages(self, session_id: DBusStr) -> DBusStr:
+    async def GetMessages(self, session_id: DBusStr, limit: DBusInt, offset: DBusInt) -> DBusStr:
+        """A negative `limit` means no limit; `offset` skips the newest messages."""
         async with self._db_lock, self._chat_storage() as storage:
-            messages = await storage.get_messages(session_id)
+            messages = await storage.get_messages(session_id, limit, offset)
         return _MESSAGE_LIST.dump_json(messages).decode()
 
     @method()
@@ -250,7 +256,17 @@ class DbServer:
         self._stop_event.clear()
         self._bus = await MessageBus().connect()
         self._bus.export(self.object_path, self.interface)
-        await self._bus.request_name(self.service_name)
+        # DO_NOT_QUEUE makes a taken name fail immediately instead of waiting in line.
+        reply = await self._bus.request_name(self.service_name, NameFlag.DO_NOT_QUEUE)
+        if reply is not RequestNameReply.PRIMARY_OWNER:
+            logger.error(
+                "D-Bus name %s is already owned by another process (reply: %s); exiting",
+                self.service_name,
+                reply.name,
+            )
+            self._bus.disconnect()
+            self._bus = None
+            raise SystemExit(1)
 
     async def stop(self) -> None:
         self._stop_event.set()

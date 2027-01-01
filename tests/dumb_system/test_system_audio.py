@@ -64,3 +64,27 @@ async def test_toggle_mute_returns_false_on_failure(monkeypatch) -> None:
 
     assert await controller.toggle_mute() is False
     await controller.aclose()
+
+
+@pytest.mark.asyncio
+async def test_set_volume_returns_false_on_nonzero_exit(monkeypatch) -> None:
+    async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
+        return 1, "", "wpctl: no such sink"
+
+    monkeypatch.setattr(_proc, "run", fake_run)
+    controller = AudioController(lambda _s: None)
+
+    assert await controller.set_volume(40) is False
+    await controller.aclose()
+
+
+@pytest.mark.asyncio
+async def test_toggle_mute_returns_false_on_nonzero_exit(monkeypatch) -> None:
+    async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
+        return 1, "", "wpctl: no such sink"
+
+    monkeypatch.setattr(_proc, "run", fake_run)
+    controller = AudioController(lambda _s: None)
+
+    assert await controller.toggle_mute() is False
+    await controller.aclose()

@@ -1,10 +1,14 @@
 import asyncio
 import inspect
+import logging
+import re
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Awaitable, Callable
 
 from dumb_system.wm.icons import resolve_icon_path
 from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
+
+logger = logging.getLogger(__name__)
 
 WmEventCallback = Callable[[WmEventSchema], Awaitable[None] | None]
 
@@ -14,6 +18,18 @@ class BaseWmAdapter(ABC):
 
     name: str
     """Lowercase compositor identifier (e.g. 'hyprland', 'sway')."""
+
+    emits_events: bool = True
+    """False when there is no event stream to keep alive."""
+
+    window_id_pattern: re.Pattern[str]
+    """Full-match format of window ids; set by adapters that put ids into commands."""
+
+    def _is_valid_window_id(self, window_id: str) -> bool:
+        if self.window_id_pattern.fullmatch(window_id):
+            return True
+        logger.warning("Rejected invalid %s window id: %r", self.name, window_id)
+        return False
 
     @abstractmethod
     async def get_workspaces(self) -> list[WorkspaceSchema]:
@@ -64,7 +80,10 @@ class BaseWmAdapter(ABC):
 
     @abstractmethod
     async def listen_events(self, callback: WmEventCallback) -> None:
-        """Subscribe to compositor IPC events and invoke callback on state changes."""
+        """Subscribe to compositor IPC events and invoke callback on state changes.
+
+        Returns or raises when the stream ends; the caller logs that and reconnects.
+        """
 
     async def find_windows_by_app(self, app_query: str) -> list[WindowSchema]:
         """Search open windows matching app_id or title case-insensitively."""

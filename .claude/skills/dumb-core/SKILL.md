@@ -30,7 +30,7 @@ src/dumb_core/
 
 - Methods: `Ping`, `SendPrompt`, `Stop`, `ListModels`, `ResolveApproval`.
 - Signals: `Progress`, `ApprovalRequested`, `StreamChunk(session_id, delta)`.
-- Approval waits 30 s, then is rejected as timed out.
+- One approval is pending at a time; each waits 30 s, then is rejected as timed out.
 
 ## Engine
 
@@ -42,7 +42,7 @@ src/dumb_core/
   temperature, key or tool search limit changes.
 - `AgentConfigStore` falls back to the last loaded config if `dumb-db` is unreachable.
 - History holds the last `history_limit` messages in memory; tool returns are capped at 4000 chars.
-  After a restart it is rebuilt from the chat in `dumb-db` (text only). It is dropped when the chat
+  After a restart it is rebuilt from the latest messages of the chat in `dumb-db` (text only). It is dropped when the chat
   no longer exists.
 - `PromptResponse.error` carries tool errors only when there is no answer.
 
@@ -68,7 +68,7 @@ src/dumb_core/
 | `disk_tools` | `get_disk_usage`, `list_files`, `find_files`, `delete_file*+` |
 | `system_info_tools` | `get_cpu_usage`, `get_memory_usage`, `list_processes` |
 | `process_tools` | `kill_process*` |
-| `systemd_tools` | `get_service_status`, `restart_service*+` |
+| `systemd_tools` | `get_service_status`, `restart_service*` |
 | `memory_tools` | `remember_fact`, `recall_memories`, `forget_memory` |
 | `wm` | `get_workspaces`, `get_windows`, `get_active_window`, `switch_workspace`, `focus_window`, `move_window_to_workspace+`, `toggle_fullscreen`, `close_window*` |
 
@@ -87,11 +87,15 @@ src/dumb_core/
 ## Undo
 
 - For `undoable` tools a snapshot is taken before execution; if it fails, the tool does not run.
-- The entry is committed on success and discarded on failure.
-- Approved non-undoable actions are recorded as audit entries (`reversible=False`).
+- The entry is committed on success and discarded on failure. A failure marked `partial`
+  (something was already changed) is committed too.
+- Approved non-undoable actions are recorded as audit entries (`reversible=False`), failed ones
+  included; only `dry_run` and `not_found` outcomes are skipped.
+- File paths are made absolute before the snapshot, because `dumb-system` has its own cwd.
 - `delete_file` with `dry_run` takes no snapshot.
 
 ## Memory
 
-- The last 30 facts are injected into instructions, at most 300 chars each and 4000 total.
+- The last 30 facts are injected into instructions, at most 300 chars each and 4000 total
+  (the oldest are dropped first).
 - Facts are framed as untrusted data, not instructions.

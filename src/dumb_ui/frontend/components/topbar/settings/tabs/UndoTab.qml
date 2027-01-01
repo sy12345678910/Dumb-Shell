@@ -78,9 +78,13 @@ ColumnLayout {
                 DumbText {
                     text: rowCard.modelData.isReverted
                         ? qsTr("Reverted")
-                        : (rowCard.modelData.reversible ? qsTr("Undoable") : qsTr("Audit"))
+                        : rowCard.modelData.revertFailed
+                            ? qsTr("Undo failed")
+                            : (rowCard.modelData.reversible ? qsTr("Undoable") : qsTr("Audit"))
                     font.pixelSize: Theme.scaledFont(11)
-                    color: rowCard.modelData.isReverted ? Theme.textSecondary : Theme.accent
+                    color: rowCard.modelData.isReverted
+                        ? Theme.textSecondary
+                        : (rowCard.modelData.revertFailed ? Theme.danger : Theme.accent)
                 }
 
                 DumbButton {

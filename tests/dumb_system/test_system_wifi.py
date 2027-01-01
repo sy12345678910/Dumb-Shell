@@ -12,10 +12,11 @@ _SAVED_OUT = "HomeNet:802-11-wireless\n"
 @pytest.fixture
 def nmcli(monkeypatch):
     """Fake `nmcli` with a mutable radio state; records every invocation."""
-    state = {"radio": "enabled", "calls": []}
+    state = {"radio": "enabled", "calls": [], "stdin": []}
 
     async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
         state["calls"].append(cmd)
+        state["stdin"].append(kwargs.get("input_data"))
         if cmd[1:3] == ("radio", "wifi") and len(cmd) == 3:
             return 0, f"{state['radio']}\n", ""
         if cmd[1:3] == ("radio", "wifi") and len(cmd) == 4:
@@ -54,11 +55,32 @@ async def test_connect_saved_network_uses_con_up(nmcli) -> None:
     service = WifiService(lambda _s: None)
 
     assert await service.connect("HomeNet") is True
-    assert await service.connect("NewNet", "secret") is True
 
-    action_calls = [c for c in nmcli["calls"] if c[1:2] in (("con",), ("dev",))]
-    assert ("nmcli", "con", "up", "HomeNet") in action_calls
-    assert ("nmcli", "dev", "wifi", "connect", "NewNet", "password", "secret") in action_calls
+    assert ("nmcli", "con", "up", "HomeNet") in nmcli["calls"]
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+async def test_connect_with_password_keeps_secret_out_of_argv(nmcli) -> None:
+    service = WifiService(lambda _s: None)
+
+    assert await service.connect("NewNet", "s3cret-pass") is True
+
+    assert ("nmcli", "--ask", "dev", "wifi", "connect", "NewNet") in nmcli["calls"]
+    assert all("s3cret-pass" not in arg for call in nmcli["calls"] for arg in call)
+    assert b"s3cret-pass\n" in nmcli["stdin"]
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+async def test_connect_reports_failure_on_nonzero_exit(monkeypatch) -> None:
+    async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
+        return 10, "", "Error: no network found"
+
+    monkeypatch.setattr(_proc, "run", fake_run)
+    service = WifiService(lambda _s: None)
+
+    assert await service.connect("GoneNet", "pw") is False
     await service.aclose()
 
 

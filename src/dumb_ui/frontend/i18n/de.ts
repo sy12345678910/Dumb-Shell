@@ -10,6 +10,14 @@
     </message>
 </context>
 <context>
+    <name>ActiveChatView</name>
+    <message>
+        <location filename="../components/chat/ActiveChatView.qml" line="40"/>
+        <source>Load older messages</source>
+        <translation>Ältere Nachrichten laden</translation>
+    </message>
+</context>
+<context>
     <name>AppPanelPopup</name>
     <message>
         <location filename="../components/topbar/AppPanelPopup.qml" line="39"/>
@@ -79,6 +87,11 @@
         <location filename="../components/chat/ChatHistoryView.qml" line="56"/>
         <source>No chats yet</source>
         <translation>Noch keine Chats</translation>
+    </message>
+    <message>
+        <location filename="../components/chat/ChatHistoryView.qml" line="61"/>
+        <source>Load more chats</source>
+        <translation>Weitere Chats laden</translation>
     </message>
 </context>
 <context>
@@ -440,6 +453,13 @@
     <message>
         <source>TopBar Settings</source>
         <translation>TopBar-Einstellungen</translation>
+    </message>
+</context>
+<context>
+    <name>UndoTab</name>
+    <message>
+        <source>Undo failed</source>
+        <translation>Rückgängig fehlgeschlagen</translation>
     </message>
 </context>
 </TS>

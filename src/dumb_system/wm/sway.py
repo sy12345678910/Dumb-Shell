@@ -10,6 +10,7 @@ import glob
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 from dumb_system.wm.base_wm import BaseWmAdapter, WmEventCallback
@@ -34,6 +35,7 @@ class I3WmAdapter(BaseWmAdapter):
     """i3 WM adapter over the i3-ipc UNIX socket protocol."""
 
     name = "i3"
+    window_id_pattern = re.compile(r"[0-9]+")
     socket_env = "I3SOCK"
     socket_globs = (
         "i3/ipc-socket.*",
@@ -162,28 +164,33 @@ class I3WmAdapter(BaseWmAdapter):
         return None
 
     async def focus_window(self, window_id: str) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         return await self._command(f"[con_id={window_id}] focus")
 
     async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         return await self._command(
             f"[con_id={window_id}] move container to workspace {self._workspace_ref(workspace_id)}"
         )
 
     async def toggle_fullscreen(self, window_id: str | None = None) -> bool:
+        if window_id and not self._is_valid_window_id(window_id):
+            return False
         criteria = f"[con_id={window_id}] " if window_id else ""
         return await self._command(f"{criteria}fullscreen")
 
     async def close_window(self, window_id: str) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         return await self._command(f"[con_id={window_id}] kill")
 
     async def listen_events(self, callback: WmEventCallback) -> None:
         path = self._socket_path()
         if path is None:
             return
-        try:
-            reader, writer = await asyncio.open_unix_connection(path)
-        except OSError:
-            return
+        reader, writer = await asyncio.open_unix_connection(path)
         try:
             writer.write(encode_message(TYPE_SUBSCRIBE, json.dumps(SUBSCRIBE_EVENTS).encode()))
             await writer.drain()
@@ -198,8 +205,8 @@ class I3WmAdapter(BaseWmAdapter):
                 event = event_from_message(msg_type, data)
                 if event is not None:
                     await self._dispatch_event(callback, event)
-        except (OSError, asyncio.IncompleteReadError):
-            pass
+        except asyncio.IncompleteReadError:
+            logger.debug("%s closed the event stream", self.name)
         finally:
             writer.close()
             with contextlib.suppress(OSError):

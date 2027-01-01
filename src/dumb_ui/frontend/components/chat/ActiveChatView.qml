@@ -32,6 +32,15 @@ ColumnLayout {
         }
     }
 
+    DumbButton {
+        Layout.alignment: Qt.AlignHCenter
+        visible: chatFacade.hasOlderMessages
+        // A reload replaces the model, which would drop a streaming reply.
+        enabled: !chatFacade.busy && !coreFacade.isRunning
+        text: qsTr("Load older messages")
+        onClicked: chatFacade.loadOlderMessages()
+    }
+
     ListView {
         id: messagesView
         Layout.fillWidth: true
@@ -61,6 +70,16 @@ ColumnLayout {
         onCountChanged: Qt.callLater(function() {
             messagesView.positionViewAtEnd()
         })
+
+        Connections {
+            target: chatFacade
+            // Keep the reader in place; queued after the jump from onCountChanged.
+            function onOlderMessagesLoaded(added) {
+                Qt.callLater(function() {
+                    messagesView.positionViewAtIndex(added, ListView.Beginning)
+                })
+            }
+        }
 
         Connections {
             target: chatFacade.messagesModel

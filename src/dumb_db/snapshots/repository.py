@@ -9,36 +9,43 @@ DEFAULT_SNAPSHOT_DIR = (
 )
 
 
+def _path_for(directory: Path, name: str) -> Path:
+    if not _NAME_RE.match(name):
+        raise ValueError(f"Invalid snapshot name: {name!r}")
+    return directory / f"{name}.json"
+
+
+def _write_private(path: Path, payload_json: str) -> None:
+    """Create `path` with mode 0600 before writing, so the secret is never world-readable."""
+    path.unlink(missing_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(payload_json)
+
+
 class SnapshotRepository:
     """Stores one JSON document per snapshot name inside a single directory."""
 
     def __init__(self, directory: str | os.PathLike[str]) -> None:
         self._directory = Path(directory).expanduser()
 
-    @staticmethod
-    def _path_for(directory: Path, name: str) -> Path:
-        if not _NAME_RE.match(name):
-            raise ValueError(f"Invalid snapshot name: {name!r}")
-        return directory / f"{name}.json"
-
     def load(self, name: str) -> str | None:
         """Return the raw JSON payload or None when the snapshot does not exist."""
-        path = self._path_for(self._directory, name)
+        path = _path_for(self._directory, name)
         if not path.is_file():
             return None
         return path.read_text(encoding="utf-8")
 
     def save(self, name: str, payload_json: str) -> None:
         """Atomically write a JSON payload for the given snapshot name."""
-        path = self._path_for(self._directory, name)
+        path = _path_for(self._directory, name)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = path.with_suffix(".tmp")
-        tmp_path.write_text(payload_json, encoding="utf-8")
-        os.chmod(tmp_path, 0o600)
+        _write_private(tmp_path, payload_json)
         os.replace(tmp_path, path)
 
     def delete(self, name: str) -> bool:
-        path = self._path_for(self._directory, name)
+        path = _path_for(self._directory, name)
         if not path.is_file():
             return False
         path.unlink()

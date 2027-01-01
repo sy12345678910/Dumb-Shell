@@ -139,3 +139,35 @@ async def test_hyprland_adapter_missing_env_returns_empty(monkeypatch, tmp_path)
     adapter = HyprlandAdapter()
     assert await adapter.get_windows() == []
     assert await adapter.switch_workspace(1) is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("window_id", ["bbb", "0x", "0xbbb;dispatch exit", "0xbbb\n", "title:a"])
+async def test_hyprland_invalid_window_id_sends_nothing(monkeypatch, window_id) -> None:
+    adapter = HyprlandAdapter()
+    commands: list[str] = []
+
+    async def record(command: str) -> str:
+        commands.append(command)
+        return "ok"
+
+    monkeypatch.setattr(adapter, "_request", record)
+    assert await adapter.focus_window(window_id) is False
+    assert await adapter.move_window_to_workspace(window_id, 1) is False
+    assert await adapter.toggle_fullscreen(window_id) is False
+    assert await adapter.close_window(window_id) is False
+    assert commands == []
+
+
+@pytest.mark.asyncio
+async def test_hyprland_fullscreen_unknown_window_leaves_active_one(monkeypatch) -> None:
+    adapter = HyprlandAdapter()
+    commands: list[str] = []
+
+    async def reply(command: str) -> str:
+        commands.append(command)
+        return "No such window found"
+
+    monkeypatch.setattr(adapter, "_request", reply)
+    assert await adapter.toggle_fullscreen("0xdead") is False
+    assert commands == ["dispatch focuswindow address:0xdead"]

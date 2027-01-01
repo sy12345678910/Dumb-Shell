@@ -10,13 +10,13 @@ from dumb_core.undo_tracker import UndoTracker
 
 
 class _System:
-    def __init__(self, payload: dict | None) -> None:
-        self.payload = payload
+    def __init__(self, captured: bool | None) -> None:
+        self.captured = captured
 
-    async def capture_snapshot(self, path: str, entry_id: str) -> dict | None:
-        if self.payload is None:
+    async def capture_snapshot(self, path: str, entry_id: str) -> bool:
+        if self.captured is None:
             raise RuntimeError("dumb-system is down")
-        return self.payload
+        return self.captured
 
 
 class _Db:
@@ -41,8 +41,8 @@ async def delete_file(ctx, path: str, dry_run: bool = True) -> dict:
     return {"path": path}
 
 
-def _ctx(payload: dict | None) -> SimpleNamespace:
-    tracker = UndoTracker(db_client=_Db(), system_client=_System(payload))  # type: ignore[arg-type]
+def _ctx(captured: bool | None) -> SimpleNamespace:
+    tracker = UndoTracker(db_client=_Db(), system_client=_System(captured))  # type: ignore[arg-type]
     return SimpleNamespace(deps=EngineDeps(session_id="s", undo=tracker))
 
 
@@ -51,9 +51,9 @@ def _reset() -> None:
     executed.clear()
 
 
-@pytest.mark.parametrize("payload", [None, {}], ids=["capture raises", "empty payload"])
-async def test_failed_snapshot_blocks_execution(payload: dict | None) -> None:
-    result = await write_file(_ctx(payload), path="/x")
+@pytest.mark.parametrize("captured", [None, False], ids=["capture raises", "capture fails"])
+async def test_failed_snapshot_blocks_execution(captured: bool | None) -> None:
+    result = await write_file(_ctx(captured), path="/x")
 
     assert executed == []
     assert "undo backup" in result["error"]
@@ -64,5 +64,5 @@ async def test_dry_run_needs_no_snapshot() -> None:
 
 
 async def test_successful_snapshot_allows_execution() -> None:
-    assert await write_file(_ctx({"kind": "file"}), path="/x") == {"path": "/x"}
+    assert await write_file(_ctx(True), path="/x") == {"path": "/x"}
     assert executed == ["/x"]

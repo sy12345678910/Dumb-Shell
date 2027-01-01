@@ -19,6 +19,5 @@ class UndoEntrySchema(BaseModel):
     tool_name: str = Field(min_length=1)
     summary: str
     reversible: bool
-    blob_path: str | None = None
     restore_payload: JsonObject = Field(default_factory=dict)
     is_reverted: bool = False

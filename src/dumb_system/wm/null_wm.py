@@ -1,4 +1,4 @@
-"""Safe no-op adapter for unsupported sessions (GNOME, KDE, X11, headless)."""
+"""Safe no-op adapter for unsupported sessions (GNOME, XFCE, X11, headless)."""
 
 from dumb_system.wm.base_wm import BaseWmAdapter, WmEventCallback
 from shared.wm_schemas import WindowSchema, WorkspaceSchema
@@ -8,6 +8,7 @@ class NullWmAdapter(BaseWmAdapter):
     """Fallback adapter that reports an empty desktop and ignores actions."""
 
     name = "null"
+    emits_events = False
 
     async def get_workspaces(self) -> list[WorkspaceSchema]:
         return []

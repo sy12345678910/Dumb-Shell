@@ -28,7 +28,7 @@ var win = null;
 allWindows().forEach(function (w) {
     if (String(w.internalId || "") === wid) win = w;
 });
-if (!win) win = workspace.activeWindow;
+if (wid === "") win = workspace.activeWindow;
 function report(kind, data) {
     callDBus("%(dest)s", "%(path)s", "%(iface)s", "Report",
              JSON.stringify({kind: kind, data: data}));

@@ -27,28 +27,22 @@ class MessageRepository:
         self,
         session_id: str,
         limit: int | None = None,
+        offset: int = 0,
     ) -> list[ChatMessageSchema]:
-        if limit is not None:
-            cursor = await self._db.execute(
-                "SELECT id, session_id, role, content, model_name, actions_json, created_at "
-                "FROM ("
-                "  SELECT id, session_id, role, content, model_name, actions_json, created_at "
-                "  FROM messages WHERE session_id = ? "
-                "  ORDER BY created_at DESC, id DESC LIMIT ?"
-                ") ORDER BY created_at ASC, id ASC",
-                (session_id, limit),
-            )
-        else:
-            cursor = await self._db.execute(
-                "SELECT id, session_id, role, content, model_name, actions_json, created_at "
-                "FROM messages WHERE session_id = ? "
-                "ORDER BY created_at ASC, id ASC",
-                (session_id,),
-            )
+        """Return a page in chronological order.
+
+        `offset` skips the newest messages, so the default page is the end of the chat.
+        `limit=None` returns every remaining message.
+        """
+        cursor = await self._db.execute(
+            "SELECT id, session_id, role, content, model_name, actions_json, created_at "
+            "FROM ("
+            "  SELECT id, session_id, role, content, model_name, actions_json, created_at "
+            "  FROM messages WHERE session_id = ? "
+            "  ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?"
+            ") ORDER BY created_at ASC, id ASC",
+            (session_id, -1 if limit is None else limit, offset),
+        )
         rows = await cursor.fetchall()
         await cursor.close()
         return [ChatMessageSchema.model_validate(dict(row)) for row in rows]
-
-    async def delete_for_session(self, session_id: str) -> int:
-        cursor = await self._db.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
-        return cursor.rowcount

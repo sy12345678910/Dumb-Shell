@@ -198,3 +198,22 @@ async def test_sway_adapter_uses_number_workspace_syntax(monkeypatch, tmp_path) 
         assert await adapter.switch_workspace(3) is True
 
     assert commands == ["workspace number 3"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("window_id", ["1] kill; [con_id=2", "abc", "-1", "0x1", "1\n", "\u0661"])
+@pytest.mark.parametrize("adapter_class", [I3WmAdapter, SwayWmAdapter])
+async def test_invalid_window_id_sends_no_command(monkeypatch, adapter_class, window_id) -> None:
+    adapter = adapter_class()
+    commands: list[str] = []
+
+    async def record(command: str) -> bool:
+        commands.append(command)
+        return True
+
+    monkeypatch.setattr(adapter, "_command", record)
+    assert await adapter.focus_window(window_id) is False
+    assert await adapter.move_window_to_workspace(window_id, 1) is False
+    assert await adapter.toggle_fullscreen(window_id) is False
+    assert await adapter.close_window(window_id) is False
+    assert commands == []

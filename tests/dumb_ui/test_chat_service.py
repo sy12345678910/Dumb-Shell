@@ -5,6 +5,7 @@ import asyncio
 from PySide6.QtCore import QCoreApplication
 
 import dumb_ui.chat.chat as chat_module
+from dumb_ui.chat import session as session_module
 from dumb_ui.chat.chat import ChatService
 from dumb_ui.chat.message import MessagesListModel
 from dumb_ui.chat.session import SessionsListModel
@@ -140,3 +141,42 @@ def test_create_chat_failure_emits_chat_create_failed(monkeypatch) -> None:
     assert failures == [True]
     assert service.selected_session_id == ""
     assert "db offline" in service.error_text
+
+
+def test_chat_service_pages_messages_and_sessions(monkeypatch) -> None:
+    monkeypatch.setattr(chat_module, "MESSAGE_PAGE_SIZE", 2)
+    monkeypatch.setattr(chat_module, "SESSION_PAGE_SIZE", 2)
+    monkeypatch.setattr(session_module, "SESSION_PAGE_SIZE", 2)
+    client = FakeDbClient()
+    service = _make_service(monkeypatch, client)
+    added: list[int] = []
+    service.olderMessagesLoaded.connect(added.append)
+
+    for number in range(3):
+        service.create_chat(f"chat {number}")
+    assert service.sessions_count == 2
+    assert service.has_more_sessions
+
+    service.load_more_sessions()
+    assert service.sessions_count == 3
+    assert not service.has_more_sessions
+
+    session_id = service.selected_session_id
+    for text in ("b", "c", "d"):
+        service.send_message(text)
+    # Sent messages grow the window instead of pushing older ones out.
+    assert service.messages_model.rowCount() == 4
+
+    # Reopening a chat starts from the newest page.
+    service.clear_selected_chat()
+    service.select_chat(session_id)
+    assert service.messages_model.rowCount() == 2
+    assert service.has_older_messages
+
+    service.load_older_messages()
+    assert service.messages_model.rowCount() == 4
+    assert not service.has_older_messages
+    assert added == [2]
+
+    service.add_assistant_message(session_id, "reply")
+    assert service.messages_model.rowCount() == 5

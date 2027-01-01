@@ -70,7 +70,7 @@ class DumbCoreEngine:
         memory: LongTermMemory | None = None,
         chat_exists: Callable[[str], Awaitable[bool]] | None = None,
         undo_tracker: UndoTracker | None = None,
-        load_messages: Callable[[str], Awaitable[list[ChatMessageSchema]]] | None = None,
+        load_messages: Callable[[str, int], Awaitable[list[ChatMessageSchema]]] | None = None,
     ) -> None:
         self._on_progress = on_progress
         self._on_approval = on_approval
@@ -259,7 +259,9 @@ class DumbCoreEngine:
         if history or self._load_messages is None:
             return history
         try:
-            stored = await self._load_messages(request.session_id)
+            # One extra: the stored tail may be the current prompt, which is dropped.
+            limit = self._history.max_messages + 1
+            stored = await self._load_messages(request.session_id, limit)
         except Exception:
             logger.exception("Failed to restore history for %s", request.session_id)
             return history

@@ -6,17 +6,22 @@ windows and actions go through the scripting bridge in `kwin_bridge.py`
 """
 
 import asyncio
+import re
 
 from dumb_system.wm.base_wm import BaseWmAdapter, WmEventCallback
 from dumb_system.wm.icons import resolve_icon_path
 from dumb_system.wm.kwin_bridge import VDM_IFACE, VDM_PATH, KwinBridge
 from shared.wm_schemas import WindowSchema, WmEventSchema, WorkspaceSchema
 
+_UUID = r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}"
+
 
 class KwinAdapter(BaseWmAdapter):
     """KWin Wayland compositor adapter."""
 
     name = "kwin"
+    # KWin prints `internalId` as a QUuid, with braces.
+    window_id_pattern = re.compile(rf"\{{{_UUID}\}}|{_UUID}")
 
     def __init__(self) -> None:
         self._bridge = KwinBridge()
@@ -98,9 +103,13 @@ class KwinAdapter(BaseWmAdapter):
         )
 
     async def focus_window(self, window_id: str) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         return await self._action("focus", window_id)
 
     async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         target = next(
             (uid for pos, uid, _ in await self._desktops() if pos + 1 == workspace_id),
             None,
@@ -110,9 +119,13 @@ class KwinAdapter(BaseWmAdapter):
         return await self._action("move", window_id, arg=target)
 
     async def toggle_fullscreen(self, window_id: str | None = None) -> bool:
+        if window_id and not self._is_valid_window_id(window_id):
+            return False
         return await self._action("fullscreen", window_id or "")
 
     async def close_window(self, window_id: str) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         return await self._action("close", window_id)
 
     # ---------------------------------------------------------------- events
@@ -134,7 +147,5 @@ class KwinAdapter(BaseWmAdapter):
                             window_id=event.get("window_id") or None,
                         ),
                     )
-        except (asyncio.CancelledError, RuntimeError, OSError):
-            pass
         finally:
             await self._bridge.stop_events(plugin)

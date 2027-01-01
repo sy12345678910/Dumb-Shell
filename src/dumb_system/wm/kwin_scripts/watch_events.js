@@ -37,3 +37,6 @@ workspace.windowActivated.connect(function (w) {
 workspace.desktopsChanged.connect(function () {
     send({event_type: "workspace"});
 });
+workspace.currentDesktopChanged.connect(function () {
+    send({event_type: "workspace"});
+});

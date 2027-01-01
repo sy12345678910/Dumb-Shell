@@ -27,10 +27,12 @@ class ChatStorageFacade:
             assert uow.sessions is not None
             return await uow.sessions.get(session_id)
 
-    async def list_chats(self) -> list[ChatSessionSchema]:
+    async def list_chats(
+        self, limit: int | None = None, offset: int = 0
+    ) -> list[ChatSessionSchema]:
         async with ChatUnitOfWork(self._connection) as uow:
             assert uow.sessions is not None
-            return await uow.sessions.list()
+            return await uow.sessions.list(limit, offset)
 
     async def update_chat(
         self,
@@ -55,10 +57,12 @@ class ChatStorageFacade:
             await uow.sessions.touch(message.session_id)
             return saved
 
-    async def get_messages(self, session_id: str) -> list[ChatMessageSchema]:
+    async def get_messages(
+        self, session_id: str, limit: int | None = None, offset: int = 0
+    ) -> list[ChatMessageSchema]:
         async with ChatUnitOfWork(self._connection) as uow:
             assert uow.messages is not None
-            return await uow.messages.list_for_session(session_id)
+            return await uow.messages.list_for_session(session_id, limit, offset)
 
     async def delete_chat(self, session_id: str) -> bool:
         async with ChatUnitOfWork(self._connection) as uow:

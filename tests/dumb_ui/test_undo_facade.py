@@ -1,5 +1,6 @@
 """Tests for dumb_ui.facades_for_qml.undo_facade.UndoFacade."""
 
+import pytest
 from PySide6.QtCore import QCoreApplication
 
 from dumb_ui.facades_for_qml.undo_facade import UndoFacade
@@ -31,15 +32,18 @@ class _FakeUndoDb:
 
 class _FakeSystem:
     def __init__(self) -> None:
-        self.restored: list[dict] = []
+        self.restored: list[str] = []
         self.moved: list[tuple[str, int]] = []
         self.deleted_blobs: list[str] = []
+        self.succeeds = True
 
-    def restore_snapshot(self, payload: dict) -> None:
-        self.restored.append(payload)
+    def restore_snapshot(self, entry_id: str, on_done) -> None:
+        self.restored.append(entry_id)
+        on_done(self.succeeds)
 
-    def move_window_to_workspace(self, window_id: str, workspace_id: int) -> None:
+    def move_window_to_workspace(self, window_id: str, workspace_id: int, on_done) -> None:
         self.moved.append((window_id, workspace_id))
+        on_done(self.succeeds)
 
     def delete_snapshot_blob(self, entry_id: str) -> None:
         self.deleted_blobs.append(entry_id)
@@ -54,7 +58,7 @@ def test_undo_facade_revert_and_clear() -> None:
                 tool_name="delete_file",
                 summary="Delete file",
                 reversible=True,
-                restore_payload={"kind": "file", "path": "/tmp/a", "existed_before": True},
+                restore_payload={"kind": "file"},
             ),
             UndoEntrySchema(
                 id="e2",
@@ -75,10 +79,59 @@ def test_undo_facade_revert_and_clear() -> None:
     assert system.restored == []
 
     facade.revert("e1")
-    assert len(system.restored) == 1
+    assert system.restored == ["e1"]
     assert db.marked == ["e1"]
     assert facade.entries[0]["isReverted"] is True
 
     facade.clearHistory()
     assert set(system.deleted_blobs) == {"e1", "e2"}
     assert facade.entries == []
+
+
+def test_undo_facade_loads_reversible_entries_behind_many_audit_ones() -> None:
+    _ = QCoreApplication.instance() or QCoreApplication([])
+    audit = [
+        UndoEntrySchema(id=f"a{i}", tool_name="t", summary="s", reversible=False)
+        for i in range(200)
+    ]
+    oldest = UndoEntrySchema(id="r", tool_name="t", summary="s", reversible=True)
+    facade = UndoFacade(
+        runner=SyncRunner(_FakeUndoDb([*audit, oldest])),  # type: ignore[arg-type]
+        system_adapter=_FakeSystem(),  # type: ignore[arg-type]
+    )
+
+    assert facade.entries[-1]["id"] == "r"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"kind": "file"},
+        {"kind": "wm_move", "window_id": "w1", "workspace_id": 2},
+    ],
+)
+def test_undo_facade_marks_reverted_only_after_success(payload: dict) -> None:
+    _ = QCoreApplication.instance() or QCoreApplication([])
+    entry = UndoEntrySchema(
+        id="e1", tool_name="t", summary="s", reversible=True, restore_payload=payload
+    )
+    db = _FakeUndoDb([entry])
+    system = _FakeSystem()
+    system.succeeds = False
+    facade = UndoFacade(
+        runner=SyncRunner(db),  # type: ignore[arg-type]
+        system_adapter=system,  # type: ignore[arg-type]
+    )
+
+    facade.revert("e1")
+
+    assert db.marked == []
+    assert facade.entries[0]["revertFailed"] is True
+    assert facade.entries[0]["isReverted"] is False
+
+    system.succeeds = True
+    facade.revert("e1")
+
+    assert db.marked == ["e1"]
+    assert facade.entries[0]["revertFailed"] is False
+    assert facade.entries[0]["isReverted"] is True

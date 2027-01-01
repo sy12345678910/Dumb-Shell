@@ -16,7 +16,9 @@ class WifiActions:
     async def connect(self, ssid: str, password: str = "") -> bool:
         async with self._lock:
             if password:
-                return await self._run("dev", "wifi", "connect", ssid, "password", password)
+                # `--ask` (a global nmcli option) makes nmcli read the secret from
+                # stdin, keeping it out of the argument list visible to `ps`.
+                return await self._run("--ask", "dev", "wifi", "connect", ssid, secret=password)
             if ssid in await get_saved_ssids():
                 return await self._run("con", "up", ssid)
             return await self._run("dev", "wifi", "connect", ssid)
@@ -29,10 +31,14 @@ class WifiActions:
         async with self._lock:
             return await self._run("radio", "wifi", "on" if enabled else "off")
 
-    async def _run(self, *args: str) -> bool:
+    async def _run(self, *args: str, secret: str | None = None) -> bool:
+        stdin = f"{secret}\n".encode() if secret is not None else None
         try:
-            code, _out, _err = await _proc.run("nmcli", *args, timeout=30.0)
+            code, _out, err = await _proc.run("nmcli", *args, timeout=30.0, input_data=stdin)
         except (OSError, TimeoutError):
             logger.exception("nmcli %s failed", " ".join(args))
             return False
-        return code == 0
+        if code != 0:
+            logger.error("nmcli %s exited with %s: %s", " ".join(args), code, err.strip())
+            return False
+        return True

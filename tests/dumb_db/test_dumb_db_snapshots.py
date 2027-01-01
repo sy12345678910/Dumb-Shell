@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 
 import pytest
 from dbus_fast.service import ServiceInterface
@@ -26,6 +28,24 @@ def test_repository_save_load_delete(tmp_path):
     assert repo.delete("settings") is True
     assert repo.load("settings") is None
     assert repo.delete("settings") is False
+
+
+def test_saved_snapshot_is_owner_only_from_creation(tmp_path, monkeypatch):
+    repo = UiSnapshotRepository(tmp_path)
+    payload = SettingsSchema().model_dump_json()
+    modes_before_rename: list[int] = []
+    real_replace = os.replace
+
+    def record_mode_then_replace(src, dst):
+        modes_before_rename.append(stat.S_IMODE(os.stat(src).st_mode))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", record_mode_then_replace)
+    repo.save("settings", payload)
+
+    assert modes_before_rename == [0o600]
+    assert stat.S_IMODE((tmp_path / "settings.json").stat().st_mode) == 0o600
+    assert not (tmp_path / "settings.tmp").exists()
 
 
 def test_repository_rejects_invalid_names(tmp_path):

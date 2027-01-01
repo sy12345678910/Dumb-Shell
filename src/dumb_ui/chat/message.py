@@ -4,7 +4,10 @@ from PySide6.QtCore import QByteArray, QModelIndex, QObject
 
 from dumb_db.client import DumbDbClient
 from dumb_ui.chat.base_list_model import BaseListModel
+from dumb_ui.chat.page import Page
 from shared.chat_schemas import ChatMessageSchema
+
+MESSAGE_PAGE_SIZE = 100
 
 
 class MessagesListModel(BaseListModel[ChatMessageSchema]):
@@ -98,13 +101,16 @@ class ChatMessageService:
 
     def __init__(self, parent: QObject | None = None) -> None:
         self.model = MessagesListModel(parent)
+        self.limit = MESSAGE_PAGE_SIZE
+        self.has_more = False
 
     async def add_user_message(
         self,
         storage: DumbDbClient,
         session_id: str,
         content: str,
-    ) -> list[ChatMessageSchema]:
+        limit: int = MESSAGE_PAGE_SIZE,
+    ) -> Page[ChatMessageSchema]:
         await storage.add_message(
             ChatMessageSchema(
                 session_id=session_id,
@@ -112,36 +118,30 @@ class ChatMessageService:
                 content=content,
             )
         )
-        return await storage.get_messages(session_id)
+        return await self.load_messages(storage, session_id, limit)
 
     async def add_assistant_message(
         self,
         storage: DumbDbClient,
-        session_id: str,
-        content: str,
-        model_name: str | None = None,
-        actions_json: str | None = None,
-    ) -> list[ChatMessageSchema]:
-        await storage.add_message(
-            ChatMessageSchema(
-                session_id=session_id,
-                role="assistant",
-                content=content,
-                model_name=model_name,
-                actions_json=actions_json,
-            )
-        )
-        return await storage.get_messages(session_id)
+        message: ChatMessageSchema,
+        limit: int = MESSAGE_PAGE_SIZE,
+    ) -> Page[ChatMessageSchema]:
+        await storage.add_message(message)
+        return await self.load_messages(storage, message.session_id, limit)
 
     async def load_messages(
         self,
         storage: DumbDbClient,
         session_id: str,
-    ) -> list[ChatMessageSchema]:
-        return await storage.get_messages(session_id)
+        limit: int = MESSAGE_PAGE_SIZE,
+    ) -> Page[ChatMessageSchema]:
+        fetched = await storage.get_messages(session_id, limit=limit + 1)
+        return Page(fetched[-limit:], limit, len(fetched) > limit)
 
-    def apply_messages(self, messages: list[ChatMessageSchema]) -> None:
-        self.model.replace(messages)
+    def apply_messages(self, page: Page[ChatMessageSchema]) -> None:
+        self.limit = page.limit
+        self.has_more = page.has_more
+        self.model.replace(page.items)
 
     def append_stream_chunk(
         self,
@@ -155,4 +155,4 @@ class ChatMessageService:
         self.model.discard_stream(session_id)
 
     def clear(self) -> None:
-        self.model.replace([])
+        self.apply_messages(Page([], MESSAGE_PAGE_SIZE, has_more=False))

@@ -1,5 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+MAX_UNDO_ENTRIES = 200
+
 
 class SettingsSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -95,7 +97,7 @@ class SettingsSchema(BaseModel):
     max_undo_entries: int = Field(
         default=20,
         ge=1,
-        le=200,
+        le=MAX_UNDO_ENTRIES,
         title="Undo history limit",
         description="Maximum number of agent action snapshots kept for undo",
         json_schema_extra={"category": "ai", "control": "spinbox", "order": 4},

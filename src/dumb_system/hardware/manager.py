@@ -6,6 +6,7 @@ import logging
 from collections.abc import Callable
 
 from dumb_system.apps import AppLauncher
+from dumb_system.hardware._supervise import keep_running
 from dumb_system.hardware.audio import AudioController
 from dumb_system.hardware.brightness import BrightnessController
 from dumb_system.hardware.power import PowerController
@@ -36,6 +37,7 @@ class SystemManager:
         self.on_wifi_change: Callable[[WifiStatusSchema], None] | None = None
         self.on_wm_event: Callable[[WmEventSchema], None] | None = None
         self._wm_task: asyncio.Task[None] | None = None
+        self._wm_listened = False
 
     async def start(self) -> None:
         await asyncio.gather(
@@ -43,7 +45,8 @@ class SystemManager:
             self.brightness.start(),
             self.wifi.start(),
         )
-        self._wm_task = asyncio.create_task(self._watch_wm())
+        if self.wm.emits_events:
+            self._wm_task = asyncio.create_task(keep_running("WM event stream", self._listen_wm))
 
     async def aclose(self) -> None:
         if self._wm_task is not None:
@@ -57,11 +60,13 @@ class SystemManager:
             self.wifi.aclose(),
         )
 
-    async def _watch_wm(self) -> None:
-        try:
-            await self.wm.listen_events(self._emit_wm_event)
-        except Exception:
-            logger.exception("WM event listener stopped")
+    async def _listen_wm(self) -> str:
+        if self._wm_listened:
+            # Changes made while disconnected were never reported: make clients re-read.
+            self._emit_wm_event(WmEventSchema(event_type="resync"))
+        self._wm_listened = True
+        await self.wm.listen_events(self._emit_wm_event)
+        return "listener returned"
 
     def _emit_wm_event(self, event: WmEventSchema) -> None:
         if self.on_wm_event is not None:

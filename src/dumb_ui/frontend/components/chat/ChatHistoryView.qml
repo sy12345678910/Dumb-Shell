@@ -50,6 +50,19 @@ Item {
             }
         }
 
+        footer: Item {
+            width: chatList.width
+            height: chatFacade.hasMoreSessions ? 44 : 0
+
+            DumbButton {
+                anchors.centerIn: parent
+                visible: chatFacade.hasMoreSessions
+                enabled: !chatFacade.busy
+                text: qsTr("Load more chats")
+                onClicked: chatFacade.loadMoreSessions()
+            }
+        }
+
         DumbLabel {
             anchors.centerIn: parent
             visible: chatFacade.sessionsCount === 0

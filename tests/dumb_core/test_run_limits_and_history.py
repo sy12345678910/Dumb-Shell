@@ -46,13 +46,18 @@ async def test_history_is_restored_without_the_current_prompt() -> None:
         seen.extend(str(p.content) for m in messages for p in m.parts)
         yield "ok"
 
-    async def load(_session_id: str) -> list[ChatMessageSchema]:
+    limits: list[int] = []
+
+    async def load(_session_id: str, limit: int) -> list[ChatMessageSchema]:
+        limits.append(limit)
         rows = [("user", "before"), ("assistant", "answer"), ("user", "now")]
         return [ChatMessageSchema(session_id="s", role=r, content=c) for r, c in rows]
 
     await _engine(model, load_messages=load).run(_request())
 
     assert seen == ["before", "answer", "now"]
+    # The default history_limit of 50, plus the stored copy of the current prompt.
+    assert limits == [51]
 
 
 async def test_run_stops_before_the_caller_times_out(monkeypatch) -> None:

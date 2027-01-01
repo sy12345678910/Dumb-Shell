@@ -26,6 +26,9 @@ src/dumb_db/
 - `Ping`
 - Chats: `CreateChat`, `GetChat`, `ListChats`, `UpdateChat`, `DeleteChat`, `ChatExists`.
 - Messages: `AddMessage`, `GetMessages`.
+- `ListChats(limit, offset)` and `GetMessages(session_id, limit, offset)` are paged: a negative
+  limit means all. Chats are ordered by last update; the message offset skips the newest ones, and
+  a page is returned in chronological order. `DumbDbClient` defaults to all.
 - Memory: `AddMemory`, `ListMemories`, `DeleteMemory`.
 - Undo: `AddUndoEntry`, `ListUndoEntries`, `MarkUndoReverted`, `ClearUndoHistory`.
 - Snapshots: `GetSnapshot`, `SaveSnapshot`, `DeleteSnapshot`, `SaveSettings`, `LoadSettings`.
@@ -37,7 +40,9 @@ A new method needs a matching one in `client.py`.
 
 - File: `$XDG_DATA_HOME/dumb_shell/chat.db` (default `~/.local/share`).
 - `aiosqlite`, WAL, `foreign_keys = ON`, `synchronous = NORMAL`.
-- Schema is created in `chat_db/connection.py`; there are no migrations.
+- Schema lives in `MIGRATIONS` in `chat_db/connection.py`, versioned by `PRAGMA user_version`.
+  To change it, append a migration; never edit a released one. A database newer than the
+  code is refused.
 
 | Table | Notes |
 |---|---|
@@ -51,8 +56,8 @@ A new method needs a matching one in `client.py`.
 - `DbInterface` keeps one shared facade and connection, serialized by `_db_lock`.
   Tests inject `chat_storage_factory` to get a facade per call.
 - `add_message` creates the chat if it does not exist and updates its `updated_at`.
-- `add_undo_entry` prunes beyond `max_entries` and returns evicted ids, so the caller can
-  delete their blobs. `clear_undo_history` returns ids for the same reason.
+- `add_undo_entry` keeps `max_entries` reversible and `max_entries` audit entries, counted
+  separately, and returns evicted ids, so the caller can delete their blobs. `clear_undo_history` returns ids for the same reason.
 
 ## Snapshots
 

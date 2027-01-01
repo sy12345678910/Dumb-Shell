@@ -6,6 +6,7 @@ import pytest
 
 from dumb_system.client import DumbSystemClient
 from dumb_system.dbus_api import SystemInterface, SystemServer
+from dumb_system.undo import UndoBlobStorage
 from fake_system import StubSystemManager
 
 _HAS_SESSION_BUS = bool(os.environ.get("DBUS_SESSION_BUS_ADDRESS"))
@@ -87,3 +88,20 @@ async def test_client_wm_roundtrip(system_server) -> None:
         ("toggle_fullscreen", (None,)),
         ("close_window", ("win-1",)),
     ]
+
+
+@requires_session_bus
+@pytest.mark.asyncio
+async def test_client_snapshot_roundtrip(system_server, tmp_path) -> None:
+    _server, manager = system_server
+    manager.undo = UndoBlobStorage(tmp_path / "blobs")
+    target = tmp_path / "a.txt"
+    target.write_text("original")
+
+    async with _client() as client:
+        assert await client.capture_snapshot(str(target), "entry") is True
+        target.write_text("changed")
+        assert await client.restore_snapshot("entry") is True
+        assert target.read_text() == "original"
+        assert await client.delete_snapshot_blob("entry") is True
+        assert await client.restore_snapshot("entry") is False

@@ -58,12 +58,17 @@ class ChatSessionRepository:
         await cursor.close()
         return row is not None
 
-    async def list(self) -> list[ChatSessionSchema]:
-        cursor = await self._db.execute("""
+    async def list(self, limit: int | None = None, offset: int = 0) -> list[ChatSessionSchema]:
+        """Most recently updated first. `limit=None` returns every chat after `offset`."""
+        cursor = await self._db.execute(
+            """
             SELECT id, session_id, title, model_name, created_at, updated_at
             FROM chats
             ORDER BY updated_at DESC, id DESC
-        """)
+            LIMIT ? OFFSET ?
+            """,
+            (-1 if limit is None else limit, offset),
+        )
         rows = await cursor.fetchall()
         await cursor.close()
         return [ChatSessionSchema.model_validate(dict(row)) for row in rows]

@@ -115,7 +115,7 @@ async def test_dbus_list_update_delete_chat(tmp_path):
     await create_chat(interface, ChatCreateRequest(session_id="a").model_dump_json())
     await create_chat(interface, ChatCreateRequest(session_id="b").model_dump_json())
 
-    sessions = _SESSION_LIST.validate_json(await list_chats(interface))
+    sessions = _SESSION_LIST.validate_json(await list_chats(interface, -1, 0))
     assert {s.session_id for s in sessions} == {"a", "b"}
 
     request = ChatUpdateRequest(session_id="a", title="New title")
@@ -138,6 +138,42 @@ async def test_dbus_add_and_get_messages(tmp_path):
     )
     assert saved.id is not None
 
-    messages = _MESSAGE_LIST.validate_json(await get_messages(interface, "s1"))
+    messages = _MESSAGE_LIST.validate_json(await get_messages(interface, "s1", -1, 0))
     assert len(messages) == 1
     assert messages[0].content == "ping"
+
+
+@pytest.mark.asyncio
+async def test_list_chats_pagination(tmp_path):
+    async with ChatStorageFacade(tmp_path / "chat.db") as storage:
+        for session_id in ("a", "b", "c"):
+            await storage.create_chat(session_id)
+
+        async def page(limit: int | None = None, offset: int = 0) -> list[str]:
+            return [s.session_id for s in await storage.list_chats(limit, offset)]
+
+        assert await page() == ["c", "b", "a"]
+        assert await page(limit=2) == ["c", "b"]
+        assert await page(limit=2, offset=2) == ["a"]
+        assert await page(offset=1) == ["b", "a"]
+        assert await page(limit=0) == []
+        assert await page(offset=5) == []
+
+
+@pytest.mark.asyncio
+async def test_get_messages_pagination_counts_from_the_newest(tmp_path):
+    async with ChatStorageFacade(tmp_path / "chat.db") as storage:
+        for content in "12345":
+            await storage.add_message(
+                ChatMessageSchema(session_id="s", role="user", content=content)
+            )
+
+        async def page(limit: int | None = None, offset: int = 0) -> str:
+            return "".join(m.content for m in await storage.get_messages("s", limit, offset))
+
+        assert await page() == "12345"
+        assert await page(limit=2) == "45"
+        assert await page(limit=2, offset=2) == "23"
+        assert await page(limit=2, offset=4) == "1"
+        assert await page(offset=3) == "12"
+        assert await page(offset=9) == ""

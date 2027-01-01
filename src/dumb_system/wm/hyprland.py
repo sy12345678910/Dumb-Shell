@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,7 @@ class HyprlandAdapter(BaseWmAdapter):
     """Hyprland compositor adapter."""
 
     name = "hyprland"
+    window_id_pattern = re.compile(r"0x[0-9a-fA-F]+")
 
     def _socket_path(self, events: bool = False) -> Path | None:
         directory = _instance_dir()
@@ -83,30 +85,33 @@ class HyprlandAdapter(BaseWmAdapter):
         return window
 
     async def focus_window(self, window_id: str) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         return await self._request(f"dispatch focuswindow address:{window_id}") == "ok"
 
     async def move_window_to_workspace(self, window_id: str, workspace_id: int) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         return (
             await self._request(f"dispatch movetoworkspace {workspace_id},address:{window_id}")
             == "ok"
         )
 
     async def toggle_fullscreen(self, window_id: str | None = None) -> bool:
-        if window_id:
-            await self.focus_window(window_id)
+        if window_id and not await self.focus_window(window_id):
+            return False
         return await self._request("dispatch togglefullscreen") == "ok"
 
     async def close_window(self, window_id: str) -> bool:
+        if not self._is_valid_window_id(window_id):
+            return False
         return await self._request(f"dispatch closewindow address:{window_id}") == "ok"
 
     async def listen_events(self, callback: WmEventCallback) -> None:
         path = self._socket_path(events=True)
         if path is None or not path.exists():
             return
-        try:
-            async for line in self._stream_socket_lines(str(path)):
-                event = parse_event_line(line)
-                if event is not None:
-                    await self._dispatch_event(callback, event)
-        except OSError:
-            pass
+        async for line in self._stream_socket_lines(str(path)):
+            event = parse_event_line(line)
+            if event is not None:
+                await self._dispatch_event(callback, event)
