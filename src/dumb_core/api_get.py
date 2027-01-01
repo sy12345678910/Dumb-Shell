@@ -30,6 +30,7 @@ class CoreDBusInterface(ServiceInterface):
         super().__init__(DBUS_INTERFACE_NAME)
         self._engine = engine or DumbCoreEngine()
         self._pending_approvals: dict[str, asyncio.Future[ApprovalResult]] = {}
+        self._approval_lock = asyncio.Lock()
 
     @method()
     def Ping(self) -> DBusStr:
@@ -97,16 +98,18 @@ class CoreDBusInterface(ServiceInterface):
         self.StreamChunk(session_id, delta)
 
     async def request_approval(self, payload: ApprovalRequestPayload) -> ApprovalResult:
-        loop = asyncio.get_running_loop()
-        future: asyncio.Future[ApprovalResult] = loop.create_future()
-        self._pending_approvals[payload.action_id] = future
-        self.ApprovalRequested(payload.model_dump_json())
-        try:
-            return await asyncio.wait_for(future, timeout=APPROVAL_TIMEOUT_SECONDS)
-        except TimeoutError:
-            return ApprovalResult(approved=False, timed_out=True)
-        finally:
-            self._pending_approvals.pop(payload.action_id, None)
+        # The UI shows one approval at a time, so a second request waits for the first.
+        async with self._approval_lock:
+            loop = asyncio.get_running_loop()
+            future: asyncio.Future[ApprovalResult] = loop.create_future()
+            self._pending_approvals[payload.action_id] = future
+            self.ApprovalRequested(payload.model_dump_json())
+            try:
+                return await asyncio.wait_for(future, timeout=APPROVAL_TIMEOUT_SECONDS)
+            except TimeoutError:
+                return ApprovalResult(approved=False, timed_out=True)
+            finally:
+                self._pending_approvals.pop(payload.action_id, None)
 
 
 class CoreDBusServer:

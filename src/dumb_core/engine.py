@@ -235,6 +235,7 @@ class DumbCoreEngine:
                 await self._emit(progress_cb, request.session_id, "completed", "Completed.")
                 return response
             except Exception as exc:
+                logger.exception("Run failed for session %s", request.session_id)
                 await self._emit(progress_cb, request.session_id, "failed", str(exc))
                 return PromptResponse(
                     session_id=request.session_id,

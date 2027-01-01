@@ -52,6 +52,9 @@ _FAILED_STATUSES = frozenset({"dry_run", "not_found", "permission_denied", "erro
 def _is_tool_failure(outcome: object) -> bool:
     if not isinstance(outcome, dict):
         return False
+    if outcome.get("partial"):
+        # Something did change, so the backup is still needed.
+        return False
     exit_code = outcome.get("exit_code")
     return bool(
         outcome.get("error")
@@ -59,6 +62,11 @@ def _is_tool_failure(outcome: object) -> bool:
         or outcome.get("timed_out")
         or (isinstance(exit_code, int) and exit_code != 0)
     )
+
+
+def _changed_nothing(outcome: object) -> bool:
+    """A failed command may still have had effects; a preview or a missing target cannot."""
+    return isinstance(outcome, dict) and outcome.get("status") in {"dry_run", "not_found"}
 
 
 async def _discard_if_present(ctx: RunContext[EngineDeps], snapshot: object) -> None:
@@ -94,7 +102,7 @@ async def _record_undo(
             await tracker.discard(snapshot)  # type: ignore[arg-type]
         else:
             await tracker.commit(snapshot, action_name, summary)  # type: ignore[arg-type]
-    else:
+    elif not _changed_nothing(outcome):
         await tracker.record_audit(action_name, summary)
 
 
@@ -246,11 +254,12 @@ def _approval_args(func: Callable[..., object], kwargs: JsonObject) -> JsonObjec
 
 
 def _inject_user_input(func: Callable[..., object], kwargs: JsonObject, user_input: str) -> None:
-    """Pass approval dialog input into the tool's secret parameter."""
-    if not user_input:
-        return
+    """Replace the tool's secret parameter with the approval dialog input.
+
+    A value the model supplied is discarded, so it cannot stand in for the user's input.
+    """
     name = _secret_param_name(func)
-    if name is not None and not kwargs.get(name):
+    if name is not None:
         kwargs[name] = user_input
 
 

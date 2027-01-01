@@ -73,11 +73,15 @@ async def move_window_to_workspace(
     Example: window_id='win-1', workspace_id=2."""
     client = await system_client()
     moved = await client.move_window_to_workspace(window_id, workspace_id)
-    return {
+    result: dict[str, Any] = {
         "moved": moved,
         "window_id": window_id,
         "workspace_id": workspace_id,
     }
+    if not moved:
+        # An error marks the call as failed, so no undo entry is kept for it.
+        result["error"] = "Window could not be moved"
+    return result
 
 
 @system_tool()

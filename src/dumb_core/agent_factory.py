@@ -199,11 +199,18 @@ class AgentFactory:
         ):
             return self._agent
 
+        previous = (self._model_name, self._provider, self._temperature, self._api_key)
         self._model_name = model
         self._provider = prov
         self._temperature = temp
         self._api_key = key
-        self._agent = self._build_agent()
+        try:
+            self._agent = self._build_agent()
+        except Exception:
+            # Keep the working agent and its settings, so a failed switch is not followed
+            # by a run on the old model.
+            self._model_name, self._provider, self._temperature, self._api_key = previous
+            raise
         return self._agent
 
     async def list_models(self, api_provider: str = "", api_key: str = "") -> list[str]:

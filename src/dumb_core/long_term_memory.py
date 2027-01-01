@@ -70,7 +70,8 @@ class LongTermMemory:
 
         lines: list[str] = []
         budget = MAX_PROMPT_CHARS
-        for entry in entries:
+        # Newest first, so the budget drops the oldest facts, not the latest ones.
+        for entry in reversed(entries):
             fact = _sanitize_fact(entry.content)
             if not fact:
                 continue
@@ -79,6 +80,7 @@ class LongTermMemory:
                 break
             lines.append(line)
             budget -= len(line)
+        lines.reverse()
         if not lines:
             return _MEMORY_GUIDANCE
 

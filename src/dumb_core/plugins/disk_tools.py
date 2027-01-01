@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -84,27 +85,28 @@ def _dry_run_result(p: Path) -> dict[str, Any]:
     return result
 
 
+def _entry_count(p: Path) -> int:
+    return sum(len(dirs) + len(files) for _, dirs, files in os.walk(p))
+
+
 def _delete_result(p: Path) -> dict[str, Any]:
+    before = _entry_count(p)
     try:
         if p.is_dir():
             shutil.rmtree(p)
         else:
             p.unlink()
         return {"status": "deleted", "path": str(p), "deleted": True}
-    except PermissionError as exc:
-        return {
-            "status": "permission_denied",
-            "path": str(p),
-            "deleted": False,
-            "error": str(exc),
-        }
     except OSError as exc:
-        return {
-            "status": "error",
+        result: dict[str, Any] = {
+            "status": "permission_denied" if isinstance(exc, PermissionError) else "error",
             "path": str(p),
             "deleted": False,
             "error": str(exc),
         }
+        if _entry_count(p) < before:
+            result["partial"] = True
+        return result
 
 
 def _delete_file_sync(path: str, dry_run: bool) -> dict[str, Any]:

@@ -3,6 +3,7 @@
 import logging
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 
 from dumb_db.client import DumbDbClient
 from dumb_system.client import DumbSystemClient
@@ -19,6 +20,11 @@ class PendingSnapshot:
     entry_id: str
     blob_path: str | None
     restore_payload: JsonObject
+
+
+def _absolute_path(path: str) -> str:
+    """dumb-system has its own working directory, so relative paths are resolved here."""
+    return str(Path(path).expanduser().absolute())
 
 
 class UndoTracker:
@@ -62,11 +68,6 @@ class UndoTracker:
             return await self._capture_file_payload(tool_name, kwargs, entry_id)
         if tool_name == "move_window_to_workspace":
             return await self._capture_wm_move_payload(kwargs)
-        if tool_name == "restart_service":
-            service_name = str(kwargs.get("service_name") or "")
-            return (
-                {"kind": "service_restart", "service_name": service_name} if service_name else None
-            )
         return None
 
     async def _capture_file_payload(
@@ -75,7 +76,7 @@ class UndoTracker:
         path = kwargs.get("path")
         if not isinstance(path, str) or not path:
             return None
-        return await self._system.capture_snapshot(path, entry_id)
+        return await self._system.capture_snapshot(_absolute_path(path), entry_id)
 
     async def _capture_wm_move_payload(self, kwargs: JsonObject) -> JsonObject | None:
         window_id = str(kwargs.get("window_id") or "")
