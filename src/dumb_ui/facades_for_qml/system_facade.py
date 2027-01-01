@@ -28,6 +28,7 @@ class SystemFacade(QObject):
     brightnessChanged = Signal()
     wifiChanged = Signal()
     networksChanged = Signal()
+    wifiPasswordNeeded = Signal(str)
     workspacesChanged = Signal()
     windowsChanged = Signal()
     activeWindowChanged = Signal()
@@ -228,7 +229,13 @@ class SystemFacade(QObject):
 
     @Slot(str, str)
     def setWifi(self, ssid: str, password: str) -> None:
-        self._adapter.connect_wifi(ssid, password or "")
+        secure = any(n.ssid == ssid and n.secure for n in self._wifi.scan.networks)
+
+        def on_done(connected: bool) -> None:
+            if secure and not connected:
+                self.wifiPasswordNeeded.emit(ssid)
+
+        self._adapter.connect_wifi(ssid, password or "", on_done)
 
     @Slot(str)
     def disconnect_from_wifi(self, ssid: str) -> None:

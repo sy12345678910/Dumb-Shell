@@ -8,6 +8,7 @@ VolumeSlider 1.0 VolumeSlider.qml
 WifiPopup 1.0 WifiPopup.qml
 ShellPopup 1.0 ShellPopup.qml
 WifiNetworkItem 1.0 WifiNetworkItem.qml
+WifiPasswordForm 1.0 WifiPasswordForm.qml
 DateTimeWidget 1.0 DateTimeWidget.qml
 WorkspacesComponent 1.0 WorkspacesComponent.qml
 ActiveWindowComponent 1.0 ActiveWindowComponent.qml

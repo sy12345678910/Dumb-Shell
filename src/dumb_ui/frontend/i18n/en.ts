@@ -323,14 +323,20 @@
     </message>
 </context>
 <context>
-    <name>WifiNetworkItem</name>
+    <name>WifiPasswordForm</name>
     <message>
-        <location filename="../components/topbar/WifiNetworkItem.qml" line="63"/>
+        <source>Couldn&apos;t connect to %1</source>
+        <translation>Couldn&apos;t connect to %1</translation>
+    </message>
+    <message>
+        <source>Password for %1</source>
+        <translation>Password for %1</translation>
+    </message>
+    <message>
         <source>Password...</source>
         <translation>Password...</translation>
     </message>
     <message>
-        <location filename="../components/topbar/WifiNetworkItem.qml" line="67"/>
         <source>OK</source>
         <translation>OK</translation>
     </message>

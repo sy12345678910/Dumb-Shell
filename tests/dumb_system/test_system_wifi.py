@@ -9,6 +9,29 @@ _SCAN_OUT = "yes:HomeNet:88:WPA2\nno:OpenNet:40:\n"
 _SAVED_OUT = "HomeNet:802-11-wireless\n"
 
 
+def _without_wait(cmd: tuple[str, ...]) -> tuple[str, ...]:
+    """Drop the global `--wait N` option, so the object and verb have fixed positions."""
+    return (cmd[0], *cmd[3:]) if cmd[1] == "--wait" else cmd
+
+
+def _fake_profiles(state: dict, cmd: tuple[str, ...], stdin: bytes | None) -> tuple[int, str, str]:
+    """The profile part of the fake `nmcli`: listing, querying and `con` verbs."""
+    if "-g" in cmd:
+        return 0, f"{state['key_mgmt']}\n", ""
+    if "NAME,UUID,TYPE" in cmd:
+        rows = state["profiles"].items()
+        return 0, "".join(f"{name}:{uuid}:802-11-wireless\n" for name, uuid in rows), ""
+    if "show" in cmd:
+        return 0, _SAVED_OUT, ""
+    if cmd[1] == "con" and cmd[2] in state["fail"]:
+        return 4, "", "Error: activation failed"
+    if cmd[1:3] == ("con", "add"):
+        state["profiles"][cmd[cmd.index("con-name") + 1]] = "uuid-new"
+    if cmd[1:3] == ("con", "edit"):
+        return 0, (stdin or b"").decode(), ""  # the editor echoes
+    return 0, "", ""
+
+
 @pytest.fixture
 def nmcli(monkeypatch):
     """Fake `nmcli` with mutable radio and profile state; records every invocation.
@@ -21,11 +44,15 @@ def nmcli(monkeypatch):
         "stdin": [],
         "profiles": {"HomeNet": "uuid-home"},
         "fail": set(),
+        "timeouts": [],
+        "key_mgmt": "wpa-psk",
     }
 
     async def fake_run(*cmd: str, **kwargs) -> tuple[int, str, str]:
         state["calls"].append(cmd)
         state["stdin"].append(kwargs.get("input_data"))
+        state["timeouts"].append(kwargs.get("timeout"))
+        cmd = _without_wait(cmd)
         if cmd[1:3] == ("radio", "wifi") and len(cmd) == 3:
             return 0, f"{state['radio']}\n", ""
         if cmd[1:3] == ("radio", "wifi") and len(cmd) == 4:
@@ -33,18 +60,7 @@ def nmcli(monkeypatch):
             return 0, "", ""
         if "list" in cmd:
             return 0, _SCAN_OUT if state["radio"] == "enabled" else "", ""
-        if "NAME,UUID,TYPE" in cmd:
-            rows = state["profiles"].items()
-            return 0, "".join(f"{name}:{uuid}:802-11-wireless\n" for name, uuid in rows), ""
-        if "show" in cmd:
-            return 0, _SAVED_OUT, ""
-        if cmd[1] == "con" and cmd[2] in state["fail"]:
-            return 4, "", "Error: activation failed"
-        if cmd[1:3] == ("con", "add"):
-            state["profiles"][cmd[cmd.index("con-name") + 1]] = "uuid-new"
-        if cmd[1:3] == ("con", "edit"):
-            return 0, (kwargs.get("input_data") or b"").decode(), ""  # the editor echoes
-        return 0, "", ""
+        return _fake_profiles(state, cmd, kwargs.get("input_data"))
 
     monkeypatch.setattr(_proc, "run", fake_run)
     return state
@@ -101,13 +117,14 @@ async def test_connect_saved_network_uses_con_up(nmcli) -> None:
 
     assert await service.connect("HomeNet") is True
 
-    assert ("nmcli", "con", "up", "HomeNet") in nmcli["calls"]
+    assert ("nmcli", "--wait", "10", "con", "up", "HomeNet") in nmcli["calls"]
     await service.aclose()
 
 
 def _changes(nmcli) -> list[tuple[str, ...]]:
     """The `nmcli con ...` calls that change or activate a profile."""
-    return [c[2:] for c in nmcli["calls"] if c[1] == "con" and "show" not in c]
+    calls = [_without_wait(c) for c in nmcli["calls"]]
+    return [c[2:] for c in calls if c[1] == "con" and "show" not in c]
 
 
 @pytest.mark.asyncio
@@ -124,10 +141,12 @@ async def test_connect_new_network_creates_profile_and_feeds_secret_on_stdin(nmc
         ("modify", "uuid", "uuid-new", "connection.autoconnect", "yes"),
     ]
     assert (
-        b"set wifi-sec.key-mgmt wpa-psk\nset wifi-sec.psk s3cret-pass\nsave\nquit\n"
-        in nmcli["stdin"]
-    )
+        b"set wifi-sec.key-mgmt wpa-psk\nremove wifi-sec.psk-flags\n"
+        b"set wifi-sec.psk s3cret-pass\nsave\nquit\n"
+    ) in nmcli["stdin"]
     assert all("s3cret-pass" not in arg for call in nmcli["calls"] for arg in call)
+    up = ("nmcli", "--wait", "10", "con", "up", "uuid", "uuid-new")
+    assert nmcli["timeouts"][nmcli["calls"].index(up)] == 15.0
     await service.aclose()
 
 
@@ -139,6 +158,18 @@ async def test_connect_existing_profile_is_updated_and_never_deleted(nmcli) -> N
     assert await service.connect("HomeNet", "wrong-pass") is False
 
     assert _changes(nmcli) == [("edit", "uuid", "uuid-home"), ("up", "uuid", "uuid-home")]
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("key_mgmt", ["wpa-eap", "sae"])
+async def test_connect_does_not_rewrite_other_security_types(nmcli, key_mgmt) -> None:
+    nmcli["key_mgmt"] = key_mgmt
+    service = WifiService(lambda _s: None)
+
+    assert await service.connect("HomeNet", "s3cret-pass") is False
+
+    assert _changes(nmcli) == []
     await service.aclose()
 
 

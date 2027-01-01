@@ -8,11 +8,22 @@ import ui_components
 ShellPopup {
     id: root
     width: 280
-    property string expandedSsid: ""
+    property string passwordSsid: ""
+    property bool passwordRejected: false
+
+    function askPassword(ssid, rejected) {
+        passwordRejected = rejected
+        passwordSsid = ssid
+    }
 
     onOpened: {
-        expandedSsid = ""
+        if (!passwordRejected) passwordSsid = "" // a failure stays until it is dealt with
         if (sysFacade.wifiEnabled) sysFacade.refreshWifi()
+    }
+
+    Connections {
+        target: sysFacade
+        function onWifiPasswordNeeded(ssid) { root.askPassword(ssid, true) }
     }
 
     contentItem: ColumnLayout {
@@ -28,7 +39,7 @@ ShellPopup {
             DumbLabel { text: "Wi-Fi"; color: Theme.textPrimary; font.bold: true; Layout.fillWidth: true }
             DumbSwitcher {
                 checked: sysFacade.wifiEnabled
-                onToggled: { root.expandedSsid = ""; sysFacade.toggleWifiRadio(checked) }
+                onToggled: { root.askPassword("", false); sysFacade.toggleWifiRadio(checked) }
             }
         }
 
@@ -49,10 +60,20 @@ ShellPopup {
 
             delegate: WifiNetworkItem {
                 width: ListView.view.width
-                expanded: root.expandedSsid === modelData.ssid
-                onToggleExpand: (ssid) => root.expandedSsid = (root.expandedSsid === ssid ? "" : ssid)
-                onConnectClicked: (ssid, pwd) => { sysFacade.setWifi(ssid, pwd); root.expandedSsid = "" }
+                onPasswordClicked: (ssid) => root.askPassword(root.passwordSsid === ssid ? "" : ssid, false)
+                onConnectClicked: (ssid) => { root.askPassword("", false); sysFacade.setWifi(ssid, "") }
                 onDisconnectClicked: (ssid) => sysFacade.disconnect_from_wifi(ssid)
+            }
+        }
+
+        WifiPasswordForm {
+            Layout.fillWidth: true
+            visible: sysFacade.wifiEnabled && ssid !== "" && ssid !== sysFacade.wifiSsid
+            ssid: root.passwordSsid
+            rejected: root.passwordRejected
+            onSubmitted: (ssid, password) => {
+                root.askPassword("", false)
+                sysFacade.setWifi(ssid, password)
             }
         }
 

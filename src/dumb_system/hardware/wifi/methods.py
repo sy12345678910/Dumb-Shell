@@ -53,3 +53,19 @@ async def find_profile_uuid(ssid: str) -> str | None:
     if code != 0:
         raise OSError(f"nmcli con show exited with {code}: {err.strip()}")
     return parse_profile_uuid(out, ssid)
+
+
+async def is_psk_profile(uuid: str) -> bool:
+    """Whether the profile is WPA-PSK or has no security yet; False if that is unknown.
+
+    Writing a password into an enterprise or SAE profile would turn it into WPA-PSK.
+    """
+    try:
+        code, out, _err = await query_nmcli(
+            *("-g", "802-11-wireless-security.key-mgmt", "con", "show", "uuid", uuid),
+            timeout=2.0,
+        )
+    except (OSError, TimeoutError):
+        logger.exception("Failed to query the security type of profile %s", uuid)
+        return False
+    return code == 0 and out.strip() in ("", "wpa-psk")

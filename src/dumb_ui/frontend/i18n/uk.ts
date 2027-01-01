@@ -402,14 +402,20 @@
     </message>
 </context>
 <context>
-    <name>WifiNetworkItem</name>
+    <name>WifiPasswordForm</name>
     <message>
-        <location filename="../components/topbar/WifiNetworkItem.qml" line="63"/>
+        <source>Couldn&apos;t connect to %1</source>
+        <translation>Не вдалося підключитися до %1</translation>
+    </message>
+    <message>
+        <source>Password for %1</source>
+        <translation>Пароль для %1</translation>
+    </message>
+    <message>
         <source>Password...</source>
         <translation>Пароль...</translation>
     </message>
     <message>
-        <location filename="../components/topbar/WifiNetworkItem.qml" line="67"/>
         <source>OK</source>
         <translation>ОК</translation>
     </message>

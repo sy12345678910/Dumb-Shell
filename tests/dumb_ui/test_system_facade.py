@@ -1,8 +1,12 @@
 """Tests for dumb_ui.facades_for_qml.system_facade.SystemFacade."""
 
+from collections.abc import Iterator
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QStandardPaths, Signal
+import pytest
+from PySide6.QtCore import Q_ARG, QMetaObject, QObject, QStandardPaths, QUrl, Signal
+from PySide6.QtQml import QQmlComponent, QQmlEngine
+from PySide6.QtQuick import QQuickItem  # registers the item type converter
 
 from dumb_ui.facades_for_qml.system_facade import SystemFacade
 from shared.system_schemas import (
@@ -62,8 +66,9 @@ class _FakeAdapter(QObject):
     def set_brightness(self, value: int) -> None:
         self.brightness_calls.append(value)
 
-    def connect_wifi(self, ssid: str, password: str = "") -> None:
+    def connect_wifi(self, ssid: str, password: str, on_done) -> None:
         self.connect_calls.append((ssid, password))
+        self.connect_done = on_done
 
     def disconnect_wifi(self, ssid: str) -> None:
         self.disconnect_calls.append(ssid)
@@ -338,3 +343,122 @@ def test_facade_paths() -> None:
     assert facade.downloadsPath == QStandardPaths.writableLocation(
         QStandardPaths.StandardLocation.DownloadLocation
     )
+
+
+@pytest.mark.parametrize(
+    ("secure", "connected", "asked"),
+    [(True, False, ["CafeNet"]), (True, True, []), (False, False, [])],
+)
+def test_facade_asks_for_password_when_secure_network_fails(secure, connected, asked) -> None:
+    adapter = _FakeAdapter()
+    facade = SystemFacade(adapter=adapter)
+    networks = [WifiNetworkSchema(ssid="CafeNet", secure=secure, saved=True)]
+    adapter.wifi_changed.emit(WifiStatusSchema(scan=WifiScanResult(networks=networks)))
+    needed: list[str] = []
+    facade.wifiPasswordNeeded.connect(needed.append)
+
+    facade.setWifi("CafeNet", "")
+    adapter.connect_done(connected)
+
+    assert needed == asked
+
+
+_FRONTEND = Path(__file__).parents[2] / "src/dumb_ui/frontend"
+_POPUP_HARNESS = b"""
+import QtQuick
+import QtQuick.Controls
+import topbar
+
+ApplicationWindow {
+    width: 600; height: 500; visible: true
+    property Item body: popup.contentItem
+    property bool popupOpened: popup.opened
+    function show() { popup.open() }
+    function dismiss() { popup.close() }
+    function ask(ssid) { popup.askPassword(ssid, false) }
+    WifiPopup { id: popup }
+}
+"""
+
+
+def _walk(item: QQuickItem) -> Iterator[QQuickItem]:
+    yield item
+    for child in item.childItems():
+        yield from _walk(child)
+
+
+class _PopupUnderTest:
+    """The real Wi-Fi popup on top of a real facade with a fake adapter."""
+
+    def __init__(self, qtbot) -> None:
+        self._qtbot = qtbot
+        self.adapter = _FakeAdapter()
+        self.facade = SystemFacade(adapter=self.adapter)
+        self._engine = QQmlEngine()
+        self._engine.addImportPath(str(_FRONTEND))
+        self._engine.addImportPath(str(_FRONTEND / "components"))
+        self._engine.rootContext().setContextProperty("sysFacade", self.facade)
+        # The component has to outlive the window it creates.
+        self._component = QQmlComponent(self._engine)
+        harness_url = QUrl.fromLocalFile(str(_FRONTEND / "harness.qml"))
+        self._component.setData(_POPUP_HARNESS, harness_url)
+        self.window = self._component.create()
+        assert self.window is not None, self._component.errorString()
+        QMetaObject.invokeMethod(self.window, "show")
+        # `onOpened` runs after the enter transition and would reset a field asked for early.
+        qtbot.waitUntil(lambda: bool(self.window.property("popupOpened")))
+
+    def scan(self, signal: int) -> None:
+        network = WifiNetworkSchema(ssid="CafeNet", signal=signal, secure=True, saved=True)
+        scan = WifiScanResult(networks=[network])
+        self.adapter.wifi_changed.emit(WifiStatusSchema(enabled=True, scan=scan))
+        self.settle()
+
+    def settle(self) -> None:
+        self._qtbot.wait(20)
+
+    def password_field(self) -> QQuickItem:
+        fields = [
+            item
+            for item in _walk(self.window.property("body"))
+            if item.metaObject().indexOfProperty("echoMode") >= 0 and item.isVisible()
+        ]
+        assert len(fields) == 1
+        return fields[0]
+
+    def close(self) -> None:
+        QMetaObject.invokeMethod(self.window, "dismiss")
+        self._qtbot.waitUntil(lambda: not self.window.property("popupOpened"))
+        self.window.deleteLater()
+        self.settle()
+
+
+@pytest.fixture
+def popup(qtbot) -> Iterator[_PopupUnderTest]:
+    under_test = _PopupUnderTest(qtbot)
+    yield under_test
+    under_test.close()
+
+
+def test_popup_keeps_typed_password_when_the_network_list_refreshes(popup) -> None:
+    popup.scan(signal=60)
+    QMetaObject.invokeMethod(popup.window, "ask", Q_ARG("QVariant", "CafeNet"))
+    popup.settle()
+    popup.password_field().setProperty("text", "half-typed")
+
+    popup.scan(signal=62)
+
+    assert popup.password_field().property("text") == "half-typed"
+
+
+def test_popup_asks_for_password_when_a_saved_network_fails(popup) -> None:
+    popup.scan(signal=60)
+    popup.facade.setWifi("CafeNet", "")
+    popup.adapter.connect_done(False)
+    popup.settle()
+
+    field = popup.password_field()
+    field.setProperty("text", "s3cret-pass")
+    QMetaObject.invokeMethod(field, "accepted")
+
+    assert popup.adapter.connect_calls[-1] == ("CafeNet", "s3cret-pass")

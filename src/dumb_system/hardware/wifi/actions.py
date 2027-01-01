@@ -5,11 +5,19 @@ import logging
 import re
 
 from dumb_system.hardware import _proc
-from dumb_system.hardware.wifi.methods import find_profile_uuid, get_saved_ssids
+from dumb_system.hardware.wifi.methods import (
+    find_profile_uuid,
+    get_saved_ssids,
+    is_psk_profile,
+)
 
 logger = logging.getLogger(__name__)
 
 _HEX_PSK = re.compile(r"[0-9a-fA-F]{64}")
+# Seconds nmcli waits for an activation. The UI stops waiting for a reply after 25 s.
+_UP_WAIT = "10"
+# Only catches an nmcli that hangs, so it must stay above _UP_WAIT.
+_NMCLI_TIMEOUT = 15.0
 
 
 def _is_usable_psk(password: str) -> bool:
@@ -32,7 +40,7 @@ class WifiActions:
             if password:
                 return await self._connect_with_password(ssid, password)
             if ssid in await get_saved_ssids():
-                return await self._run("con", "up", ssid)
+                return await self._up(ssid)
             return await self._run("dev", "wifi", "connect", ssid)
 
     async def disconnect(self, ssid: str) -> bool:
@@ -51,12 +59,22 @@ class WifiActions:
         if uuid is None:
             logger.error("No Wi-Fi profile for %s", ssid)
             return False
+        if not created and not await is_psk_profile(uuid):
+            logger.error("Profile %s is not WPA-PSK; leaving it unchanged", ssid)
+            return False
 
         # The editor reads stdin without a TTY, which keeps the secret out of the
         # argument list visible to `ps`.
-        script = f"set wifi-sec.key-mgmt wpa-psk\nset wifi-sec.psk {password}\nsave\nquit\n"
+        # An agent-owned secret (psk-flags 1) is not saved in the profile, so reset the flags
+        # with `remove`: the editor adds to flag values, which makes `set psk-flags 0` a no-op.
+        script = (
+            "set wifi-sec.key-mgmt wpa-psk\n"
+            "remove wifi-sec.psk-flags\n"
+            f"set wifi-sec.psk {password}\n"
+            "save\nquit\n"
+        )
         ok = await self._run("con", "edit", "uuid", uuid, input_text=script) and (
-            await self._run("con", "up", "uuid", uuid)
+            await self._up("uuid", uuid)
         )
         if created:
             if ok:
@@ -81,11 +99,16 @@ class WifiActions:
             logger.exception("Failed to look up the Wi-Fi profile for %s", ssid)
             return None, False
 
+    async def _up(self, *target: str) -> bool:
+        return await self._run("--wait", _UP_WAIT, "con", "up", *target)
+
     async def _run(self, *args: str, input_text: str | None = None) -> bool:
         stdin = input_text.encode() if input_text is not None else None
         try:
             # Never log stdout: `con edit` echoes its input there, password included.
-            code, _out, err = await _proc.run("nmcli", *args, timeout=30.0, input_data=stdin)
+            code, _out, err = await _proc.run(
+                "nmcli", *args, timeout=_NMCLI_TIMEOUT, input_data=stdin
+            )
         except (OSError, TimeoutError):
             logger.exception("nmcli %s failed", " ".join(args))
             return False

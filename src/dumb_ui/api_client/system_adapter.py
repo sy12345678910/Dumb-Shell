@@ -39,7 +39,7 @@ class SystemDBusAdapter(QObject):
     def __init__(
         self,
         parent: QObject | None = None,
-        timeout_ms: int = 10_000,
+        timeout_ms: int = 25_000,  # a Wi-Fi activation alone may take 10 s
     ) -> None:
         super().__init__(parent)
         self._requester = DBusRequester(
@@ -101,8 +101,8 @@ class SystemDBusAdapter(QObject):
     def set_brightness(self, value: int) -> None:
         self._call("SetBrightness", int(value))
 
-    def connect_wifi(self, ssid: str, password: str = "") -> None:
-        self._call("ConnectWifi", ssid, password)
+    def connect_wifi(self, ssid: str, password: str, on_done: Callable[[bool], None]) -> None:
+        self._call_for_result("ConnectWifi", ssid, password, on_done=on_done)
 
     def disconnect_wifi(self, ssid: str) -> None:
         self._call("DisconnectWifi", ssid)
