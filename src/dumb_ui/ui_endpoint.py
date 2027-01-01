@@ -23,6 +23,7 @@ from dumb_ui.facades_for_qml.settings_facade import SettingsFacade
 from dumb_ui.facades_for_qml.system_facade import SystemFacade
 from dumb_ui.facades_for_qml.topbar_facade import TopBarFacade
 from dumb_ui.facades_for_qml.undo_facade import UndoFacade
+from dumb_ui.offline_network import OfflineNetworkFactory
 
 I18N_DIR = Path(__file__).parent / "frontend" / "i18n"
 logger = logging.getLogger(__name__)
@@ -140,6 +141,9 @@ def main() -> None:
     shell_mode, use_layer_shell = _configure_shell_env()
     app = QGuiApplication(sys.argv)
     engine = QQmlApplicationEngine()
+    # The engine does not own the factory, so it has to stay referenced here.
+    network_factory = OfflineNetworkFactory()
+    engine.setNetworkAccessManagerFactory(network_factory)
     localization = Localization(app, engine, parent=app)
     set_facades(engine, app, localization)
     engine.rootContext().setContextProperty("localization", localization)

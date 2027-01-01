@@ -65,6 +65,7 @@ Facades stay thin: state, formatting and logic live in separate service modules.
 
 ## QML rules
 
+- QML has no network access (`offline_network.py`): chat Markdown comes from the model.
 - Component size target: under 80 lines. Primitives live in `components/ui_components/`.
 - `pragma Singleton` / `pragma ComponentBehavior: Bound` on line 1, before imports.
 - Each module has a `qmldir`; register new components there.
