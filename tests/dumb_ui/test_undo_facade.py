@@ -1,7 +1,6 @@
 """Tests for dumb_ui.facades_for_qml.undo_facade.UndoFacade."""
 
 import pytest
-from PySide6.QtCore import QCoreApplication
 
 from dumb_ui.facades_for_qml.undo_facade import UndoFacade
 from fake_db import SyncRunner
@@ -50,7 +49,6 @@ class _FakeSystem:
 
 
 def test_undo_facade_revert_and_clear() -> None:
-    _ = QCoreApplication.instance() or QCoreApplication([])
     db = _FakeUndoDb(
         [
             UndoEntrySchema(
@@ -89,7 +87,6 @@ def test_undo_facade_revert_and_clear() -> None:
 
 
 def test_undo_facade_loads_reversible_entries_behind_many_audit_ones() -> None:
-    _ = QCoreApplication.instance() or QCoreApplication([])
     audit = [
         UndoEntrySchema(id=f"a{i}", tool_name="t", summary="s", reversible=False)
         for i in range(200)
@@ -111,7 +108,6 @@ def test_undo_facade_loads_reversible_entries_behind_many_audit_ones() -> None:
     ],
 )
 def test_undo_facade_marks_reverted_only_after_success(payload: dict) -> None:
-    _ = QCoreApplication.instance() or QCoreApplication([])
     entry = UndoEntrySchema(
         id="e1", tool_name="t", summary="s", reversible=True, restore_payload=payload
     )

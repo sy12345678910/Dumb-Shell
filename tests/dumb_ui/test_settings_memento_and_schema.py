@@ -3,7 +3,6 @@ import json
 
 import pytest
 from dbus_fast.service import ServiceInterface
-from PySide6.QtCore import QCoreApplication
 
 from dumb_db.dbus_api import DbInterface
 from dumb_ui.facades_for_qml.settings_facade import SettingsFacade
@@ -40,10 +39,6 @@ class _SyncRunner:
         on_success(result)
 
 
-def _ensure_qt_app() -> QCoreApplication:
-    return QCoreApplication.instance() or QCoreApplication([])
-
-
 def test_settings_memento_roundtrip() -> None:
     original = SettingsSchema(is_dark=False, accent_preset="crimson", font_scale=1.2)
     memento = SettingsMemento.from_settings(original)
@@ -74,7 +69,6 @@ async def test_dumb_db_saves_and_loads_settings_json(tmp_path) -> None:
 
 
 def test_settings_facade_schema_memento_and_persistence(tmp_path) -> None:
-    _ensure_qt_app()
     iface = DbInterface(snapshot_dir=tmp_path)
     runner = _SyncRunner(_FakeDbClient(iface))
 

@@ -2,16 +2,12 @@
 
 from datetime import UTC, datetime
 
-from PySide6.QtCore import QCoreApplication, QModelIndex
+from PySide6.QtCore import QModelIndex
 
 from dumb_ui.chat.base_list_model import BaseListModel
 from dumb_ui.chat.message import ChatMessageService, MessagesListModel
 from dumb_ui.chat.session import ChatSessionService, SessionsListModel
 from shared.chat_schemas import ChatMessageSchema, ChatSessionSchema
-
-
-def _ensure_qt_app() -> QCoreApplication:
-    return QCoreApplication.instance() or QCoreApplication([])
 
 
 def _session(session_id: str = "s1", title: str | None = "Чат") -> ChatSessionSchema:
@@ -40,7 +36,6 @@ def _message(
 
 
 def test_base_list_model_row_count() -> None:
-    _ensure_qt_app()
     model = BaseListModel[int]()
     model.replace([10, 20, 30])
 
@@ -55,7 +50,6 @@ def test_base_list_model_row_count() -> None:
 
 
 def test_sessions_list_model_roles_and_defaults() -> None:
-    _ensure_qt_app()
     model = SessionsListModel()
     model.replace([_session("abc", None), _session("def", "Робота")])
 
@@ -79,7 +73,6 @@ def test_sessions_list_model_roles_and_defaults() -> None:
 
 
 def test_messages_list_model_roles_and_defaults() -> None:
-    _ensure_qt_app()
     model = MessagesListModel()
     model.replace(
         [
@@ -144,7 +137,6 @@ class _RecordingStorage:
 
 
 async def test_session_service_operations() -> None:
-    _ensure_qt_app()
     service = ChatSessionService()
     storage = _RecordingStorage()
 
@@ -177,7 +169,6 @@ async def test_session_service_operations() -> None:
 
 
 async def test_message_service_operations() -> None:
-    _ensure_qt_app()
     service = ChatMessageService()
 
     added = await service.add_user_message(_RecordingStorage(), "s1", "  текст  ")  # type: ignore[arg-type]

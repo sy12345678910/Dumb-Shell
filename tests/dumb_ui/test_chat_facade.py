@@ -1,7 +1,5 @@
 """Tests for dumb_ui.facades_for_qml.chat_facade.ChatFacade."""
 
-from PySide6.QtCore import QCoreApplication
-
 import dumb_ui.chat.chat as chat_module
 from dumb_ui.chat.message import MessagesListModel
 from dumb_ui.chat.session import SessionsListModel
@@ -9,12 +7,7 @@ from dumb_ui.facades_for_qml.chat_facade import ChatFacade
 from fake_db import FakeDbClient, SyncRunner
 
 
-def _ensure_qt_app() -> QCoreApplication:
-    return QCoreApplication.instance() or QCoreApplication([])
-
-
 def _make_facade(monkeypatch, client: FakeDbClient) -> ChatFacade:
-    _ensure_qt_app()
     monkeypatch.setattr(
         chat_module,
         "AsyncOperationRunner",

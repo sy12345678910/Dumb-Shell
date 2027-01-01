@@ -1,4 +1,4 @@
-from PySide6.QtCore import QCoreApplication, QObject, Signal
+from PySide6.QtCore import QObject, Signal
 
 from dumb_ui.chat.message import MessagesListModel
 from dumb_ui.facades_for_qml.core_facade import CoreFacade
@@ -34,12 +34,7 @@ class _FakeCoreAdapter(QObject):
         self.sent_requests.append(request)
 
 
-def _ensure_qt_app() -> QCoreApplication:
-    return QCoreApplication.instance() or QCoreApplication([])
-
-
 def test_core_facade_streams_progress_and_completes() -> None:
-    _ensure_qt_app()
     adapter = _FakeCoreAdapter()
     facade = CoreFacade(adapter=adapter)  # type: ignore[arg-type]
 
@@ -94,7 +89,6 @@ def test_core_facade_streams_progress_and_completes() -> None:
 
 
 def test_core_facade_handles_error_and_controls() -> None:
-    _ensure_qt_app()
     adapter = _FakeCoreAdapter()
     facade = CoreFacade(adapter=adapter)  # type: ignore[arg-type]
 
@@ -117,7 +111,6 @@ def test_core_facade_handles_error_and_controls() -> None:
 
 
 def test_core_facade_models_refresh_is_async() -> None:
-    _ensure_qt_app()
     adapter = _FakeCoreAdapter()
     facade = CoreFacade(adapter=adapter)  # type: ignore[arg-type]
 
@@ -131,7 +124,6 @@ def test_core_facade_models_refresh_is_async() -> None:
 
 
 def test_messages_model_and_core_facade_streaming() -> None:
-    _ensure_qt_app()
     adapter = _FakeCoreAdapter()
     facade = CoreFacade(adapter=adapter)  # type: ignore[arg-type]
     model = MessagesListModel()

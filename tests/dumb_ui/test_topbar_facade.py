@@ -1,18 +1,11 @@
 """Tests for dumb_ui.facades_for_qml.topbar_facade.TopBarFacade."""
 
-from PySide6.QtCore import QCoreApplication
-
 from dumb_ui.facades_for_qml.topbar_facade import TopBarFacade
 from fake_db import FakeDbClient, SyncRunner
 from shared.top_bar_schema import TopBarLayoutSchema
 
 
-def _ensure_qt_app() -> QCoreApplication:
-    return QCoreApplication.instance() or QCoreApplication([])
-
-
 def _make_facade(client: FakeDbClient) -> TopBarFacade:
-    _ensure_qt_app()
     return TopBarFacade(runner=SyncRunner(client))
 
 

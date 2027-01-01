@@ -2,8 +2,6 @@
 
 import asyncio
 
-from PySide6.QtCore import QCoreApplication
-
 import dumb_ui.chat.chat as chat_module
 from dumb_ui.chat import session as session_module
 from dumb_ui.chat.chat import ChatService
@@ -12,12 +10,7 @@ from dumb_ui.chat.session import SessionsListModel
 from fake_db import FakeDbClient, SyncRunner
 
 
-def _ensure_qt_app() -> QCoreApplication:
-    return QCoreApplication.instance() or QCoreApplication([])
-
-
 def _make_service(monkeypatch, client: FakeDbClient) -> ChatService:
-    _ensure_qt_app()
     monkeypatch.setattr(
         chat_module,
         "AsyncOperationRunner",
